@@ -1,0 +1,71 @@
+name: Build PixelPower Recovery (miatoll)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Compile PixelPower Recovery
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo apt-get clean
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+
+      - name: Setup Repo tool & Git config
+        run: |
+          mkdir -p ~/bin
+          curl https://googleapis.com > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> $GITHUB_PATH
+          git config --global user.name "PixelPower Builder"
+          git config --global user.email "builder@pixelpower.local"
+          git config --global color.ui false
+
+      - name: Initialize Recovery Source (PixelOS / Lineage Base)
+        run: |
+          mkdir -p ~/recovery
+          cd ~/recovery
+          repo init --depth=1 -u https://github.com -b sixteen || repo init --depth=1 -u https://github.com -b lineage-23.0
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong system/core hardware/qcom-caf/common
+
+      - name: Clone miatoll Device Tree & Kernel
+        run: |
+          cd ~/recovery
+          git clone --depth=1 https://github.com device/xiaomi/miatoll
+          git clone --depth=1 https://github.com kernel/xiaomi/sm6250 || true
+
+      - name: Rebrand to PixelPower Recovery
+        run: |
+          cd ~/recovery/bootable/recovery
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/PixelOS Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+
+      - name: Build recovery.img
+        run: |
+          cd ~/recovery
+          source build/envsetup.sh
+          export ALLOW_MISSING_DEPENDENCIES=true
+          lunch lineage_miatoll-userdebug || lunch aosp_miatoll-userdebug
+          mka recoveryimage -j$(nproc --all)
+
+      - name: Rename and Package Output
+        run: |
+          mkdir -p ~/output
+          cp ~/recovery/out/target/product/miatoll/recovery.img ~/output/PixelPower-Recovery-miatoll.img
+
+      - name: Upload PixelPower Recovery Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPower-Recovery-miatoll
+          path: ~/output/PixelPower-Recovery-miatoll.img
+          retention-days: 14
