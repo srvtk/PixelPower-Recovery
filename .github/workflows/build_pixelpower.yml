@@ -23,30 +23,31 @@ jobs:
       - name: Setup Repo tool & Git config
         run: |
           mkdir -p ~/bin
-          curl https://googleapis.com > ~/bin/repo
+          curl -L https://googleapis.com -o ~/bin/repo
           chmod a+x ~/bin/repo
           echo "$HOME/bin" >> $GITHUB_PATH
           git config --global user.name "PixelPower Builder"
           git config --global user.email "builder@pixelpower.local"
           git config --global color.ui false
 
-      - name: Initialize Recovery Source (PixelOS / Lineage Base)
+      - name: Initialize Recovery Source (Android 17 Base)
         run: |
           mkdir -p ~/recovery
           cd ~/recovery
-          repo init --depth=1 -u https://github.com -b sixteen || repo init --depth=1 -u https://github.com -b lineage-23.0
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong system/core hardware/qcom-caf/common
+          ~/bin/repo init --depth=1 -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs
+          ~/bin/repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
 
-      - name: Clone miatoll Device Tree & Kernel
+      - name: Clone miatoll Device Tree & Dependencies
         run: |
           cd ~/recovery
-          git clone --depth=1 https://github.com device/xiaomi/miatoll
-          git clone --depth=1 https://github.com kernel/xiaomi/sm6250 || true
+          git clone --depth=1 -b lineage-23.2 https://github.com device/xiaomi/miatoll
+          git clone --depth=1 -b lineage-23.2 https://github.com device/xiaomi/sm6250-common
+          git clone --depth=1 -b lineage-23.2 https://github.com kernel/xiaomi/sm6250
+          git clone --depth=1 -b lineage-23.2 https://github.com hardware/xiaomi
 
       - name: Rebrand to PixelPower Recovery
         run: |
           cd ~/recovery/bootable/recovery
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/PixelOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
@@ -55,7 +56,7 @@ jobs:
           cd ~/recovery
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
-          lunch lineage_miatoll-userdebug || lunch aosp_miatoll-userdebug
+          lunch lineage_miatoll-userdebug
           mka recoveryimage -j$(nproc --all)
 
       - name: Rename and Package Output
