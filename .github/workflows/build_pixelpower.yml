@@ -9,10 +9,13 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Free up disk space
+      - name: Maximize Free Disk Space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
+          sudo docker system prune -af || true
           sudo apt-get clean
+          sudo mkdir -p /mnt/recovery /mnt/output
+          sudo chown -R $USER:$USER /mnt/recovery /mnt/output
           df -h
 
       - name: Install build dependencies
@@ -23,8 +26,8 @@ jobs:
       - name: Install Repo tool & Setup Git config
         run: |
           GH="https://github.com"
-          git clone --depth=1 "${GH}/GerritCodeReview/git-repo.git" ~/git-repo
-          sudo cp ~/git-repo/repo /usr/local/bin/repo
+          git clone --depth=1 "${GH}/GerritCodeReview/git-repo.git" /mnt/git-repo
+          sudo cp /mnt/git-repo/repo /usr/local/bin/repo
           sudo chmod a+x /usr/local/bin/repo
           git config --global user.name "PixelPower Builder"
           git config --global user.email "builder@pixelpower.local"
@@ -32,8 +35,7 @@ jobs:
 
       - name: Initialize Recovery Source (Android 17 Base)
         run: |
-          mkdir -p ~/recovery
-          cd ~/recovery
+          cd /mnt/recovery
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
@@ -53,7 +55,6 @@ jobs:
             system/tools/mkbootimg
             system/libufdt
             external/avb
-            external/libufdt
             external/e2fsprogs
             external/f2fs-tools
             external/mksh
@@ -71,21 +72,23 @@ jobs:
             prebuilts/rust
           )
           
-          AVAILABLE=$(repo list -p)
           VALID_PROJECTS=()
           for p in "${PROJECTS[@]}"; do
-            if echo "$AVAILABLE" | grep -qx "$p"; then
+            if repo list -p | grep -qx "$p"; then
               VALID_PROJECTS+=("$p")
             else
-              echo "Omitiendo proyecto no presente en manifiesto: $p"
+              echo "Aviso: $p no está en el manifiesto, omitiendo..."
             fi
           done
           
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) "${VALID_PROJECTS[@]}"
+          # Liberar espacio del historial interno de .repo antes de compilar
+          rm -rf .repo/projects .repo/project-objects
+          df -h
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
-          cd ~/recovery
+          cd /mnt/recovery
           GH="https://github.com"
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_miatoll.git" device/xiaomi/miatoll
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_sm6250-common.git" device/xiaomi/sm6250-common
@@ -94,14 +97,16 @@ jobs:
 
       - name: Rebrand to PixelPower Recovery
         run: |
-          cd ~/recovery/bootable/recovery
+          cd /mnt/recovery/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
       - name: Build recovery.img
         run: |
-          cd ~/recovery
+          cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
+          export TMPDIR=/mnt/tmp
+          mkdir -p /mnt/tmp
           source build/envsetup.sh
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           echo "Producto detectado: $PRODUCT"
@@ -110,15 +115,15 @@ jobs:
 
       - name: Rename and Package Output
         run: |
-          mkdir -p ~/output
-          cp ~/recovery/out/target/product/miatoll/recovery.img ~/output/PixelPower-Recovery-miatoll.img
+          cp /mnt/recovery/out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
 
       - name: Upload PixelPower Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll
-          path: ~/output/PixelPower-Recovery-miatoll.img
+          path: /mnt/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
