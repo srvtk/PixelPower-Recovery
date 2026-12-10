@@ -14,8 +14,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
           sudo docker system prune -af || true
           sudo apt-get clean
-          sudo mkdir -p /mnt/recovery /mnt/output
-          sudo chown -R $USER:$USER /mnt/recovery /mnt/output
+          sudo mkdir -p /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
+          sudo chown -R $USER:$USER /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
           df -h
 
       - name: Install build dependencies
@@ -82,7 +82,6 @@ jobs:
           done
           
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) "${VALID_PROJECTS[@]}"
-          # Liberar espacio del historial interno de .repo antes de compilar
           rm -rf .repo/projects .repo/project-objects
           df -h
 
@@ -106,7 +105,6 @@ jobs:
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
           export TMPDIR=/mnt/tmp
-          mkdir -p /mnt/tmp
           source build/envsetup.sh
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           echo "Producto detectado: $PRODUCT"
@@ -123,6 +121,7 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: /mnt/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
