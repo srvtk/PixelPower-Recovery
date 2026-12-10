@@ -52,14 +52,15 @@ jobs:
           cd ~/recovery/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
-
       - name: Build recovery.img
         run: |
           cd ~/recovery
           source build/envsetup.sh
-          export ALLOW_MISSING_DEPENDENCIES=true
-          lunch lineage_miatoll-userdebug
-          mka recoveryimage -j$(nproc --all)
+          PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
+          echo "Producto detectado: $PRODUCT"
+          lunch ${PRODUCT}-trunk_staging-userdebug || lunch ${PRODUCT}-bp1a-userdebug || lunch ${PRODUCT}-userdebug
+          mka recoveryimage
+
 
       - name: Rename and Package Output
         run: |
