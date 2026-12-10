@@ -42,7 +42,6 @@ jobs:
             build/soong \
             build/blueprint \
             build/release \
-            build/bazel \
             vendor/lineage \
             system/core \
             system/libbase \
@@ -66,8 +65,8 @@ jobs:
             prebuilts/clang/host/linux-x86 \
             prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
             prebuilts/build-tools \
-            prebuilts/rust \
-            prebuilts/go/linux-x86
+            prebuilts/go/linux-x86 \
+            prebuilts/rust
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
@@ -105,7 +104,6 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: ~/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
-
 
 
 
