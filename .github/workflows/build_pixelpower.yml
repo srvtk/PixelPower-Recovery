@@ -42,6 +42,7 @@ jobs:
             build/soong \
             build/blueprint \
             build/release \
+            build/bazel \
             vendor/lineage \
             system/core \
             system/libbase \
@@ -49,6 +50,9 @@ jobs:
             system/extras \
             system/vold \
             system/update_engine \
+            system/tools/mkbootimg \
+            external/avb \
+            external/libufdt \
             external/e2fsprogs \
             external/f2fs-tools \
             external/mksh \
@@ -62,7 +66,8 @@ jobs:
             prebuilts/clang/host/linux-x86 \
             prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
             prebuilts/build-tools \
-            prebuilts/rust
+            prebuilts/rust \
+            prebuilts/go/linux-x86
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
@@ -70,14 +75,14 @@ jobs:
           GH="https://github.com"
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_miatoll.git" device/xiaomi/miatoll
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_sm6250-common.git" device/xiaomi/sm6250-common
-          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
+          git clone --depth=1 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_hardware_xiaomi.git" hardware/xiaomi
 
       - name: Rebrand to PixelPower Recovery
         run: |
           cd ~/recovery/bootable/recovery
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
       - name: Build recovery.img
         run: |
@@ -100,6 +105,7 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: ~/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
