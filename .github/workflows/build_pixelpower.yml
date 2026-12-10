@@ -36,7 +36,7 @@ jobs:
           cd ~/recovery
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint vendor/lineage system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
@@ -72,6 +72,7 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: ~/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
