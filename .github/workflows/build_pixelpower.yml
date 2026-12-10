@@ -15,17 +15,13 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: Install build dependencies
+      - name: Install build dependencies & Repo tool
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
 
-      - name: Setup Repo tool & Git config
+      - name: Setup Git config
         run: |
-          mkdir -p ~/bin
-          curl -L https://googleapis.com -o ~/bin/repo
-          chmod a+x ~/bin/repo
-          echo "$HOME/bin" >> $GITHUB_PATH
           git config --global user.name "PixelPower Builder"
           git config --global user.email "builder@pixelpower.local"
           git config --global color.ui false
@@ -34,16 +30,18 @@ jobs:
         run: |
           mkdir -p ~/recovery
           cd ~/recovery
-          ~/bin/repo init --depth=1 -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs
-          ~/bin/repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
+          GH="https://github.com"
+          repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
           cd ~/recovery
-          git clone --depth=1 -b lineage-23.2 https://github.com device/xiaomi/miatoll
-          git clone --depth=1 -b lineage-23.2 https://github.com device/xiaomi/sm6250-common
-          git clone --depth=1 -b lineage-23.2 https://github.com kernel/xiaomi/sm6250
-          git clone --depth=1 -b lineage-23.2 https://github.com hardware/xiaomi
+          GH="https://github.com"
+          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_miatoll.git" device/xiaomi/miatoll
+          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_sm6250-common.git" device/xiaomi/sm6250-common
+          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
+          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_hardware_xiaomi.git" hardware/xiaomi
 
       - name: Rebrand to PixelPower Recovery
         run: |
