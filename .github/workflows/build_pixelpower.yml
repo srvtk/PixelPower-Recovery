@@ -36,7 +36,33 @@ jobs:
           cd ~/recovery
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) bootable/recovery build/make build/soong build/blueprint vendor/lineage system/core system/libbase system/logging system/extras system/vold system/update_engine external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux hardware/interfaces hardware/libhardware prebuilts/clang/host/linux-x86 prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 prebuilts/build-tools
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+            bootable/recovery \
+            build/make \
+            build/soong \
+            build/blueprint \
+            build/release \
+            vendor/lineage \
+            system/core \
+            system/libbase \
+            system/logging \
+            system/extras \
+            system/vold \
+            system/update_engine \
+            external/e2fsprogs \
+            external/f2fs-tools \
+            external/mksh \
+            external/toybox \
+            external/zlib \
+            external/libcxx \
+            external/boringssl \
+            external/selinux \
+            hardware/interfaces \
+            hardware/libhardware \
+            prebuilts/clang/host/linux-x86 \
+            prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
+            prebuilts/build-tools \
+            prebuilts/rust
 
       - name: Clone miatoll Device Tree & Dependencies
         run: |
@@ -44,7 +70,7 @@ jobs:
           GH="https://github.com"
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_miatoll.git" device/xiaomi/miatoll
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_sm6250-common.git" device/xiaomi/sm6250-common
-          git clone --depth=1 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
+          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
           git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_hardware_xiaomi.git" hardware/xiaomi
 
       - name: Rebrand to PixelPower Recovery
@@ -52,15 +78,16 @@ jobs:
           cd ~/recovery/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" -o -name "Android.bp" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+
       - name: Build recovery.img
         run: |
           cd ~/recovery
+          export ALLOW_MISSING_DEPENDENCIES=true
           source build/envsetup.sh
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           echo "Producto detectado: $PRODUCT"
           lunch ${PRODUCT}-trunk_staging-userdebug || lunch ${PRODUCT}-bp1a-userdebug || lunch ${PRODUCT}-userdebug
-          mka recoveryimage
-
+          mka recoveryimage -j$(nproc --all)
 
       - name: Rename and Package Output
         run: |
@@ -73,7 +100,6 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: ~/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
-
 
 
 
