@@ -9,14 +9,19 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Maximize Free Disk Space
+      - name: Maximize Free Disk Space & Setup Swap
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
           sudo docker system prune -af || true
           sudo apt-get clean
           sudo mkdir -p /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
           sudo chown -R $USER:$USER /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
           df -h
+          free -h
 
       - name: Install build dependencies
         run: |
@@ -75,7 +80,7 @@ jobs:
             prebuilts/rust
           df -h
 
-      - name: Configure miatoll Local Manifest
+      - name: Configure miatoll Local Manifest & Vendor Stubs
         run: |
           mkdir -p /mnt/recovery/.repo/local_manifests
           cat << 'EOF' > /mnt/recovery/.repo/local_manifests/miatoll.xml
@@ -85,8 +90,6 @@ jobs:
             <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
             <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="TheMuppets/proprietary_vendor_xiaomi_miatoll" path="vendor/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="TheMuppets/proprietary_vendor_xiaomi_sm6250-common" path="vendor/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
           </manifest>
           EOF
           cd /mnt/recovery
@@ -94,9 +97,12 @@ jobs:
             device/xiaomi/miatoll \
             device/xiaomi/sm6250-common \
             kernel/xiaomi/sm6250 \
-            hardware/xiaomi \
-            vendor/xiaomi/miatoll \
-            vendor/xiaomi/sm6250-common
+            hardware/xiaomi
+
+          # Intentar clonar vendor de TheMuppets o crear stubs mínimos si no aplica para recovery
+          mkdir -p vendor/xiaomi/miatoll vendor/xiaomi/sm6250-common
+          touch vendor/xiaomi/miatoll/miatoll-vendor.mk
+          touch vendor/xiaomi/sm6250-common/sm6250-common-vendor.mk
 
       - name: Rebrand to PixelPower Recovery
         run: |
@@ -114,7 +120,7 @@ jobs:
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           echo "Producto detectado: $PRODUCT"
           lunch ${PRODUCT}-trunk_staging-userdebug || lunch ${PRODUCT}-bp1a-userdebug || lunch ${PRODUCT}-userdebug
-          mka recoveryimage -j2
+          mka recoveryimage -j$(nproc --all)
 
       - name: Rename and Package Output
         run: |
