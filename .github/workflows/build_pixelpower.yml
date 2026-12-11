@@ -39,8 +39,7 @@ jobs:
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
-          # Obtener automáticamente todos los proyectos de build, soong y golang necesarios para soong_ui
-          GO_AND_BUILD_PROJECTS=$(grep -oE 'path="(build/[^"]+|external/go[^"]*|external/starlark-go|external/python/[^"]+)"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
+          GO_AND_BUILD_PROJECTS=$(grep -oE 'path="(build/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+)"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
           
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
             $GO_AND_BUILD_PROJECTS \
@@ -74,18 +73,26 @@ jobs:
             prebuilts/build-tools \
             prebuilts/go/linux-x86 \
             prebuilts/rust
-            
-          rm -rf .repo/projects .repo/project-objects
           df -h
 
-      - name: Clone miatoll Device Tree & Dependencies
+      - name: Configure miatoll Local Manifest
         run: |
+          mkdir -p /mnt/recovery/.repo/local_manifests
+          cat << 'EOF' > /mnt/recovery/.repo/local_manifests/miatoll.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
+            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
+          </manifest>
+          EOF
           cd /mnt/recovery
-          GH="https://github.com"
-          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_miatoll.git" device/xiaomi/miatoll
-          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_device_xiaomi_sm6250-common.git" device/xiaomi/sm6250-common
-          git clone --depth=1 "${GH}/LineageOS/android_kernel_xiaomi_sm6250.git" kernel/xiaomi/sm6250
-          git clone --depth=1 -b lineage-23.2 "${GH}/LineageOS/android_hardware_xiaomi.git" hardware/xiaomi
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+            device/xiaomi/miatoll \
+            device/xiaomi/sm6250-common \
+            kernel/xiaomi/sm6250 \
+            hardware/xiaomi
 
       - name: Rebrand to PixelPower Recovery
         run: |
@@ -97,7 +104,7 @@ jobs:
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
-          export ROOMSERVICE_BRANCHES="lineage-23.2"
+          export ROOMSERVICE_BRANCHES="lineage-23.2 lineage-22.2"
           export TMPDIR=/mnt/tmp
           source build/envsetup.sh
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
@@ -115,12 +122,3 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: /mnt/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
-
-
-
-
-
-
-
-
-
