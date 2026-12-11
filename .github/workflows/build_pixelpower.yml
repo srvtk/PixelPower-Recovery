@@ -39,49 +39,37 @@ jobs:
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
-          PROJECTS=(
-            bootable/recovery
-            build/make
-            build/soong
-            build/blueprint
-            build/release
-            vendor/lineage
-            system/core
-            system/libbase
-            system/logging
-            system/extras
-            system/vold
-            system/update_engine
-            system/tools/mkbootimg
-            system/libufdt
-            external/avb
-            external/e2fsprogs
-            external/f2fs-tools
-            external/mksh
-            external/toybox
-            external/zlib
-            external/libcxx
-            external/boringssl
-            external/selinux
-            hardware/interfaces
-            hardware/libhardware
-            prebuilts/clang/host/linux-x86
-            prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8
-            prebuilts/build-tools
-            prebuilts/go/linux-x86
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+            bootable/recovery \
+            build/make \
+            build/soong \
+            build/blueprint \
+            build/release \
+            vendor/lineage \
+            system/core \
+            system/libbase \
+            system/logging \
+            system/extras \
+            system/vold \
+            system/update_engine \
+            system/tools/mkbootimg \
+            external/avb \
+            external/e2fsprogs \
+            external/f2fs-tools \
+            external/mksh \
+            external/toybox \
+            external/zlib \
+            external/libcxx \
+            external/boringssl \
+            external/selinux \
+            hardware/interfaces \
+            hardware/libhardware \
+            prebuilts/clang/host/linux-x86 \
+            prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
+            prebuilts/build-tools \
+            prebuilts/go/linux-x86 \
             prebuilts/rust
-          )
-          
-          VALID_PROJECTS=()
-          for p in "${PROJECTS[@]}"; do
-            if repo list -p | grep -qx "$p"; then
-              VALID_PROJECTS+=("$p")
-            else
-              echo "Aviso: $p no está en el manifiesto, omitiendo..."
-            fi
-          done
-          
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) "${VALID_PROJECTS[@]}"
+            
           rm -rf .repo/projects .repo/project-objects
           df -h
 
@@ -121,6 +109,7 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: /mnt/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
