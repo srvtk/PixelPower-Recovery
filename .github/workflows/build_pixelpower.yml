@@ -52,6 +52,7 @@ jobs:
             vendor/lineage \
             frameworks/native \
             frameworks/base \
+            hardware/qcom-caf/common \
             system/core \
             system/libbase \
             system/logging \
