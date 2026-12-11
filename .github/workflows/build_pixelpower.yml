@@ -85,6 +85,8 @@ jobs:
             <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
             <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="TheMuppets/proprietary_vendor_xiaomi_miatoll" path="vendor/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="TheMuppets/proprietary_vendor_xiaomi_sm6250-common" path="vendor/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
           </manifest>
           EOF
           cd /mnt/recovery
@@ -92,7 +94,9 @@ jobs:
             device/xiaomi/miatoll \
             device/xiaomi/sm6250-common \
             kernel/xiaomi/sm6250 \
-            hardware/xiaomi
+            hardware/xiaomi \
+            vendor/xiaomi/miatoll \
+            vendor/xiaomi/sm6250-common
 
       - name: Rebrand to PixelPower Recovery
         run: |
@@ -110,7 +114,7 @@ jobs:
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           echo "Producto detectado: $PRODUCT"
           lunch ${PRODUCT}-trunk_staging-userdebug || lunch ${PRODUCT}-bp1a-userdebug || lunch ${PRODUCT}-userdebug
-          mka recoveryimage -j$(nproc --all)
+          mka recoveryimage -j2
 
       - name: Rename and Package Output
         run: |
