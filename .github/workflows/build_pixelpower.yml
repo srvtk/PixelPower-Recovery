@@ -50,6 +50,8 @@ jobs:
             $GO_AND_BUILD_PROJECTS \
             bootable/recovery \
             vendor/lineage \
+            frameworks/native \
+            frameworks/base \
             system/core \
             system/libbase \
             system/logging \
@@ -90,6 +92,7 @@ jobs:
             <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
             <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="LineageOS/android_hardware_sony_timekeep" path="hardware/sony/timekeep" remote="github" revision="lineage-23.2" clone-depth="1" />
           </manifest>
           EOF
           cd /mnt/recovery
@@ -97,9 +100,9 @@ jobs:
             device/xiaomi/miatoll \
             device/xiaomi/sm6250-common \
             kernel/xiaomi/sm6250 \
-            hardware/xiaomi
+            hardware/xiaomi \
+            hardware/sony/timekeep
 
-          # Intentar clonar vendor de TheMuppets o crear stubs mínimos si no aplica para recovery
           mkdir -p vendor/xiaomi/miatoll vendor/xiaomi/sm6250-common
           touch vendor/xiaomi/miatoll/miatoll-vendor.mk
           touch vendor/xiaomi/sm6250-common/sm6250-common-vendor.mk
@@ -114,12 +117,20 @@ jobs:
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
-          export ROOMSERVICE_BRANCHES="lineage-23.2 lineage-22.2"
+          export LINEAGE_NO_ROOMSERVICE=true
           export TMPDIR=/mnt/tmp
           source build/envsetup.sh
+          
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
+          RELEASE=$(ls vendor/lineage/release/aconfig/ 2>/dev/null | head -n 1)
+          if [ -z "$RELEASE" ]; then
+            RELEASE=$(ls build/release/aconfig/ 2>/dev/null | grep -v "root" | head -n 1)
+          fi
+          
           echo "Producto detectado: $PRODUCT"
-          lunch ${PRODUCT}-trunk_staging-userdebug || lunch ${PRODUCT}-bp1a-userdebug || lunch ${PRODUCT}-userdebug
+          echo "Release detectado: $RELEASE"
+          
+          lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc --all)
 
       - name: Rename and Package Output
