@@ -39,12 +39,12 @@ jobs:
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
+          # Obtener automáticamente todos los proyectos de build, soong y golang necesarios para soong_ui
+          GO_AND_BUILD_PROJECTS=$(grep -oE 'path="(build/[^"]+|external/go[^"]*|external/starlark-go|external/python/[^"]+)"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
+          
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+            $GO_AND_BUILD_PROJECTS \
             bootable/recovery \
-            build/make \
-            build/soong \
-            build/blueprint \
-            build/release \
             vendor/lineage \
             system/core \
             system/libbase \
@@ -53,6 +53,8 @@ jobs:
             system/vold \
             system/update_engine \
             system/tools/mkbootimg \
+            system/security \
+            system/media \
             external/avb \
             external/e2fsprogs \
             external/f2fs-tools \
@@ -62,6 +64,9 @@ jobs:
             external/libcxx \
             external/boringssl \
             external/selinux \
+            external/libpng \
+            external/freetype \
+            external/icu \
             hardware/interfaces \
             hardware/libhardware \
             prebuilts/clang/host/linux-x86 \
@@ -92,6 +97,7 @@ jobs:
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
+          export ROOMSERVICE_BRANCHES="lineage-23.2"
           export TMPDIR=/mnt/tmp
           source build/envsetup.sh
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
@@ -109,6 +115,7 @@ jobs:
           name: PixelPower-Recovery-miatoll
           path: /mnt/output/PixelPower-Recovery-miatoll.img
           retention-days: 14
+
 
 
 
