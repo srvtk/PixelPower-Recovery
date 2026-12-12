@@ -56,13 +56,17 @@ jobs:
             frameworks/native \
             frameworks/base \
             hardware/qcom-caf/common \
+            kernel/configs \
             system/core \
             system/libbase \
+            system/libvintf \
             system/logging \
             system/extras \
             system/vold \
             system/update_engine \
             system/tools/mkbootimg \
+            system/tools/aidl \
+            system/tools/hidl \
             system/security \
             system/sepolicy \
             system/media \
