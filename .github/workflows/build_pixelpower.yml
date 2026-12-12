@@ -50,6 +50,7 @@ jobs:
             $GO_AND_BUILD_PROJECTS \
             bootable/recovery \
             vendor/lineage \
+            device/lineage/sepolicy \
             frameworks/native \
             frameworks/base \
             hardware/qcom-caf/common \
