@@ -44,7 +44,7 @@ jobs:
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
-          GO_AND_BUILD_PROJECTS=$(grep -oE 'path="(build/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+)"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
+          GO_AND_BUILD_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+)"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
           
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
             $GO_AND_BUILD_PROJECTS \
