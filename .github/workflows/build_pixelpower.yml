@@ -88,6 +88,9 @@ jobs:
             prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
             prebuilts/build-tools \
             prebuilts/go/linux-x86 \
+            prebuilts/siso/linux-x86 \
+            prebuilts/ninja/linux-x86 \
+            prebuilts/jdk/jdk21 \
             prebuilts/rust
           df -h
 
