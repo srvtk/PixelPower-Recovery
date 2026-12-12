@@ -110,7 +110,9 @@ jobs:
 
           mkdir -p vendor/xiaomi/miatoll vendor/xiaomi/sm6250-common
           touch vendor/xiaomi/miatoll/miatoll-vendor.mk
+          touch vendor/xiaomi/miatoll/BoardConfigVendor.mk
           touch vendor/xiaomi/sm6250-common/sm6250-common-vendor.mk
+          touch vendor/xiaomi/sm6250-common/BoardConfigVendor.mk
 
       - name: Rebrand to PixelPower Recovery
         run: |
