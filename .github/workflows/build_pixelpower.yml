@@ -51,6 +51,8 @@ jobs:
             bootable/recovery \
             vendor/lineage \
             device/lineage/sepolicy \
+            device/qcom/sepolicy \
+            device/qcom/sepolicy_vndr/legacy-um \
             frameworks/native \
             frameworks/base \
             hardware/qcom-caf/common \
@@ -62,6 +64,7 @@ jobs:
             system/update_engine \
             system/tools/mkbootimg \
             system/security \
+            system/sepolicy \
             system/media \
             external/avb \
             external/e2fsprogs \
