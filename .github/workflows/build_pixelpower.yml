@@ -26,7 +26,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 ninja-build
 
       - name: Install Repo tool & Setup Git config
         run: |
@@ -45,7 +45,7 @@ jobs:
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
           # Detectar dinámicamente proyectos de compilación y prebuilts esenciales
-          DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso/linux-x86|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
+          DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
           
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
             $DYNAMIC_PROJECTS \
@@ -125,6 +125,8 @@ jobs:
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
           export LINEAGE_NO_ROOMSERVICE=true
+          export SOONG_USE_SISO=false
+          export USE_SISO=false
           export TMPDIR=/mnt/tmp
           source build/envsetup.sh
           
