@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Maximize Free Disk Space & Setup Swap
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
           sudo docker system prune -af || true
           sudo apt-get clean
           sudo mkdir -p /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
@@ -123,6 +123,13 @@ jobs:
           touch vendor/xiaomi/miatoll/BoardConfigVendor.mk
           touch vendor/xiaomi/sm6250-common/sm6250-common-vendor.mk
           touch vendor/xiaomi/sm6250-common/BoardConfigVendor.mk
+
+      - name: Clean unnecessary test directories
+        run: |
+          cd /mnt/recovery
+          rm -rf frameworks/base/libs/WindowManager/Shell/tests
+          rm -rf frameworks/base/tests
+          rm -rf frameworks/base/packages/SystemUI/tests
 
       - name: Rebrand to PixelPower Recovery
         run: |
