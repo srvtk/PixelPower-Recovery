@@ -37,6 +37,9 @@ jobs:
           git config --global user.name "PixelPower Builder"
           git config --global user.email "builder@pixelpower.local"
           git config --global color.ui false
+          git config --global http.postBuffer 1048576000
+          git config --global http.lowSpeedLimit 0
+          git config --global http.lowSpeedTime 999999
 
       - name: Initialize Recovery Source (Android 17 Base)
         run: |
@@ -44,10 +47,15 @@ jobs:
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           
+          # Descargar Clang primero en un solo hilo con reintentos para evitar cortes de red
+          for i in 1 2 3; do
+            repo sync -c --no-clone-bundle --no-tags --optimized-fetch -j1 prebuilts/clang/host/linux-x86 && break || sleep 10
+          done
+
           # Detectar dinámicamente proyectos de compilación y prebuilts esenciales
-          DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
+          DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
           
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             $DYNAMIC_PROJECTS \
             bootable/recovery \
             vendor/lineage \
@@ -101,7 +109,7 @@ jobs:
           </manifest>
           EOF
           cd /mnt/recovery
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j$(nproc --all) \
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             device/xiaomi/miatoll \
             device/xiaomi/sm6250-common \
             kernel/xiaomi/sm6250 \
