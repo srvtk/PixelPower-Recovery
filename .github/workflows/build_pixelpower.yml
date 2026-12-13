@@ -148,7 +148,7 @@ jobs:
           echo "Release detectado: $RELEASE"
           
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
-          mka recoveryimage -j$(nproc --all)
+          mka recoveryimage -j$(nproc --all) || { echo "=== ERROR DETALLADO DE SOONG ==="; tail -n 120 out/soong/siso_output 2>/dev/null || true; exit 1; }
 
       - name: Rename and Package Output
         run: |
