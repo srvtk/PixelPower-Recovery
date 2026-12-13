@@ -65,7 +65,6 @@ jobs:
             frameworks/native \
             frameworks/base \
             hardware/qcom-caf/common \
-            hardware/qcom-caf/sm8150 \
             kernel/configs \
             system/core \
             system/libbase \
@@ -132,10 +131,10 @@ jobs:
           rm -rf frameworks/base/tests
           rm -rf frameworks/base/packages/SystemUI/tests
           
-          # Eliminar plataformas qcom-caf que no corresponden a miatoll (sm6250/sm8150)
-          find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} +
+          # Eliminar plataformas qcom-caf que no corresponden a miatoll
+          find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
           
-          # Crear stubs de namespaces de display por si sm8150/Android.bp los solicita
+          # Crear stubs de namespaces de display por si algún Android.bp los solicita
           mkdir -p vendor/qcom/opensource/commonsys-intf/display vendor/qcom/opensource/display
           echo "soong_namespace {}" > vendor/qcom/opensource/commonsys-intf/display/Android.bp
           echo "soong_namespace {}" > vendor/qcom/opensource/display/Android.bp
