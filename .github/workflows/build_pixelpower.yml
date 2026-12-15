@@ -137,6 +137,18 @@ jobs:
           
           # Eliminar referencia obsoleta a bootable/deprecated-ota (eliminado en Android 17)
           sed -i '/"bootable\/deprecated-ota",/d' device/xiaomi/sm6250-common/Android.bp
+
+          # Omitir validación de tracking de APIs faltantes en ICU (ausencia de prebuilts/sdk)
+          python3 -c '
+          path = "external/icu/android_icu4j/Android.bp"
+          with open(path, "r") as f:
+              content = f.read()
+          target = "name: \"i18n.module.public.api\","
+          if target in content and "unsafe_ignore_missing_latest_api" not in content:
+              content = content.replace(target, target + "\n    unsafe_ignore_missing_latest_api: true,", 1)
+              with open(path, "w") as f:
+                  f.write(content)
+          '
           
           # Crear stubs de namespaces faltantes por compatibilidad entre lineage-23.2 y lineage-24.0
           for ns in \
