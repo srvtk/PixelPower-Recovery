@@ -201,10 +201,4 @@ jobs:
 
       - name: Upload PixelPower Recovery Artifact
         uses: actions/upload-artifact@v4
-        with:      - name: Upload PixelPower Recovery Artifact
-        uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-miatoll-A17
-          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
-          retention-days: 7
-
