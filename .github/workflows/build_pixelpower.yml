@@ -58,7 +58,6 @@ jobs:
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             $DYNAMIC_PROJECTS \
             bootable/recovery \
-            bootable/deprecated-ota \
             vendor/lineage \
             device/lineage/sepolicy \
             device/qcom/sepolicy \
@@ -136,8 +135,12 @@ jobs:
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
           
-          # Crear stubs de namespaces de Qualcomm por si sm6250-common los solicita
+          # Eliminar referencia obsoleta a bootable/deprecated-ota (eliminado en Android 17)
+          sed -i '/"bootable\/deprecated-ota",/d' device/xiaomi/sm6250-common/Android.bp
+          
+          # Crear stubs de namespaces faltantes por compatibilidad entre lineage-23.2 y lineage-24.0
           for ns in \
+            bootable/deprecated-ota \
             vendor/qcom/opensource/commonsys-intf/display \
             vendor/qcom/opensource/display \
             vendor/qcom/opensource/commonsys-intf/bluetooth \
