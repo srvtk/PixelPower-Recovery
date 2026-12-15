@@ -58,6 +58,7 @@ jobs:
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             $DYNAMIC_PROJECTS \
             bootable/recovery \
+            bootable/deprecated-ota \
             vendor/lineage \
             device/lineage/sepolicy \
             device/qcom/sepolicy \
@@ -65,6 +66,7 @@ jobs:
             frameworks/native \
             frameworks/base \
             hardware/qcom-caf/common \
+            hardware/qcom-caf/bootctrl \
             kernel/configs \
             system/core \
             system/libbase \
@@ -132,12 +134,20 @@ jobs:
           rm -rf frameworks/base/packages/SystemUI/tests
           
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
-          find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
+          find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
           
-          # Crear stubs de namespaces de display por si algún Android.bp los solicita
-          mkdir -p vendor/qcom/opensource/commonsys-intf/display vendor/qcom/opensource/display
-          echo "soong_namespace {}" > vendor/qcom/opensource/commonsys-intf/display/Android.bp
-          echo "soong_namespace {}" > vendor/qcom/opensource/display/Android.bp
+          # Crear stubs de namespaces de Qualcomm por si sm6250-common los solicita
+          for ns in \
+            vendor/qcom/opensource/commonsys-intf/display \
+            vendor/qcom/opensource/display \
+            vendor/qcom/opensource/commonsys-intf/bluetooth \
+            vendor/qcom/opensource/commonsys/bluetooth_ext \
+            vendor/qcom/opensource/audio \
+            vendor/qcom/opensource/dataservices \
+            vendor/qcom/opensource/interfaces; do
+            mkdir -p "$ns"
+            echo "soong_namespace {}" > "$ns/Android.bp"
+          done
 
       - name: Rebrand to PixelPower Recovery
         run: |
@@ -165,15 +175,18 @@ jobs:
           echo "Release detectado: $RELEASE"
           
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
-          mka recoveryimage -j$(nproc --all) || { echo "=== ERROR DETALLADO DE SOONG ==="; tail -n 120 out/soong/siso_output 2>/dev/null || true; exit 1; }
+          mka recoveryimage -j$(nproc --all) || {
+            echo "=== ERROR DETALLADO DE SOONG ==="
+            tail -n 120 out/soong/siso_output 2>/dev/null || true
+            exit 1
+          }
 
-      - name: Rename and Package Output
-        run: |
-          cp /mnt/recovery/out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
+          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
 
       - name: Upload PixelPower Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-miatoll
-          path: /mnt/output/PixelPower-Recovery-miatoll.img
-          retention-days: 14
+          name: PixelPower-Recovery-miatoll-A17
+          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          retention-days: 7
