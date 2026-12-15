@@ -128,9 +128,9 @@ jobs:
       - name: Clean unnecessary test and CAF directories
         run: |
           cd /mnt/recovery
-          # Conservar solo subdirectorios nativos en frameworks/base y eliminar todos los módulos Java/SDK/OBEX/USB
-          find frameworks/base -mindepth 1 -maxdepth 1 ! -name "native" ! -name "include" ! -name "libs" ! -name "tools" -exec rm -rf {} + 2>/dev/null || true
-          find frameworks/base/libs -mindepth 1 -maxdepth 1 ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
+          # Conservar archivos raíz (Android.bp/NOTICE) y solo subdirectorios nativos en frameworks/base
+          find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
+          find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
           
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
