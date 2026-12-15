@@ -128,14 +128,9 @@ jobs:
       - name: Clean unnecessary test and CAF directories
         run: |
           cd /mnt/recovery
-          # Eliminar módulos Java/API de frameworks/base innecesarios para recovery (evita ciclos de stubs sin prebuilts/sdk)
-          rm -rf frameworks/base/api
-          rm -rf frameworks/base/tests
-          rm -rf frameworks/base/packages
-          rm -rf frameworks/base/services
-          rm -rf frameworks/base/location
-          rm -rf frameworks/base/libs/hwui
-          rm -rf frameworks/base/libs/WindowManager
+          # Conservar solo subdirectorios nativos en frameworks/base y eliminar todos los módulos Java/SDK/OBEX
+          find frameworks/base -mindepth 1 -maxdepth 1 ! -name "native" ! -name "include" ! -name "libs" ! -name "tools" -exec rm -rf {} + 2>/dev/null || true
+          find frameworks/base/libs -mindepth 1 -maxdepth 1 ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" ! -name "usb" -exec rm -rf {} + 2>/dev/null || true
           
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
@@ -207,4 +202,3 @@ jobs:
       - name: Upload PixelPower Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-miatoll-A17
