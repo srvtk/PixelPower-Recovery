@@ -132,8 +132,12 @@ jobs:
           find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
           find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
           
-          # Eliminar servicios de escritorio innecesarios en frameworks/native
+          # Eliminar servicios y HALs innecesarios para recovery
           rm -rf frameworks/native/services/serialservice
+          rm -rf hardware/interfaces/automotive
+          
+          # Limpiar referencias a módulos de metadatos internos (trendy_team_*)
+          find . -name "Android.bp" -exec sed -i '/"trendy_team_[^"]*",\?/d' {} + 2>/dev/null || true
           
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
@@ -195,8 +199,3 @@ jobs:
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc --all) || {
             echo "=== ERROR DETALLADO DE SOONG ==="
-            tail -n 120 out/soong/siso_output 2>/dev/null || true
-            exit 1
-          }
-
-          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
