@@ -177,7 +177,7 @@ jobs:
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
-      - name: Build recovery.img
+           - name: Build recovery.img
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
@@ -186,16 +186,19 @@ jobs:
           export USE_SISO=false
           export TMPDIR=/mnt/tmp
           source build/envsetup.sh
-          
           PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
           RELEASE=$(ls vendor/lineage/release/aconfig/ 2>/dev/null | head -n 1)
-          if [ -z "$RELEASE" ]; then
-            RELEASE=$(ls build/release/aconfig/ 2>/dev/null | grep -v "root" | head -n 1)
-          fi
-          
+          [ -z "$RELEASE" ] && RELEASE=$(ls build/release/aconfig/ 2>/dev/null | grep -v "root" | head -n 1)
           echo "Producto detectado: $PRODUCT"
           echo "Release detectado: $RELEASE"
-          
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
-          mka recoveryimage -j$(nproc --all) || {
-            echo "=== ERROR DETALLADO DE SOONG ==="
+          mka recoveryimage -j$(nproc --all) || (echo "=== ERROR DETALLADO DE SOONG ===" && tail -n 120 out/soong/siso_output 2>/dev/null && exit 1)
+          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
+
+      - name: Upload PixelPower Recovery Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPower-Recovery-miatoll-A17
+          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          retention-days: 7
