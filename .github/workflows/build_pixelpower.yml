@@ -178,7 +178,6 @@ jobs:
           cd /mnt/recovery/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
-
       - name: Build recovery.img
         run: |
           cd /mnt/recovery
@@ -194,3 +193,12 @@ jobs:
           echo "Producto detectado: $PRODUCT"
           echo "Release detectado: $RELEASE"
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
+          mka recoveryimage -j$(nproc)
+          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
+
+      - name: Upload PixelPower Recovery Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPower-Recovery-miatoll
+          path: /mnt/output/PixelPower-Recovery-miatoll.img
+          retention-days: 7
