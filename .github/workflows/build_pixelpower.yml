@@ -96,16 +96,15 @@ jobs:
       - name: Configure miatoll Local Manifest & Vendor Stubs
         run: |
           mkdir -p /mnt/recovery/.repo/local_manifests
-          cat << 'EOF' > /mnt/recovery/.repo/local_manifests/miatoll.xml
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
-            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_hardware_sony_timekeep" path="hardware/sony/timekeep" remote="github" revision="lineage-23.2" clone-depth="1" />
-          </manifest>
-          EOF
+          printf '%s\n' \
+            '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<manifest>' \
+            '  <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />' \
+            '  <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />' \
+            '  <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />' \
+            '  <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />' \
+            '  <project name="LineageOS/android_hardware_sony_timekeep" path="hardware/sony/timekeep" remote="github" revision="lineage-23.2" clone-depth="1" />' \
+            '</manifest>' > /mnt/recovery/.repo/local_manifests/miatoll.xml
           cd /mnt/recovery
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             device/xiaomi/miatoll \
@@ -124,29 +123,16 @@ jobs:
           cd /mnt/recovery
           find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
           find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
-          
-          # Reemplazar frameworks/base/Android.bp manteniendo únicamente package y license (evita genrules vacíos como framework-cppstream-protos)
-          cat << 'EOF' > frameworks/base/Android.bp
-          package {
-              default_applicable_licenses: ["frameworks_base_license"],
-          }
-
-          license {
-              name: "frameworks_base_license",
-              visibility: [":__subpackages__"],
-              license_kinds: [
-                  "SPDX-license-identifier-Apache-2.0",
-                  "legacy_by_exception_only",
-                  "legacy_notice",
-                  "legacy_permissive",
-                  "legacy_unencumbered",
-              ],
-              license_text: [
-                  "NOTICE",
-              ],
-          }
-          EOF
-
+          printf '%s\n' \
+            'package {' \
+            '    default_applicable_licenses: ["frameworks_base_license"],' \
+            '}' \
+            'license {' \
+            '    name: "frameworks_base_license",' \
+            '    visibility: [":__subpackages__"],' \
+            '    license_kinds: ["SPDX-license-identifier-Apache-2.0", "legacy_by_exception_only", "legacy_notice", "legacy_permissive", "legacy_unencumbered"],' \
+            '    license_text: ["NOTICE"],' \
+            '}' > frameworks/base/Android.bp
           rm -rf frameworks/native/services/serialservice
           rm -rf hardware/interfaces/automotive
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
@@ -200,3 +186,8 @@ jobs:
           ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
 
       - name: Upload PixelPower Recovery Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPower-Recovery-miatoll-A17
+          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          retention-days: 7
