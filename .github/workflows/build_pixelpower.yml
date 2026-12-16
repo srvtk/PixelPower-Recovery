@@ -198,33 +198,7 @@ jobs:
             echo "soong_namespace {}" > "$ns/Android.bp"
           done
 
-            - name: Rebrand to PixelPower Recovery
+      - name: Rebrand to PixelPower Recovery
         run: |
-          cd /mnt/recovery/bootable/recovery
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
-
-      - name: Build recovery.img
-        run: |
-          cd /mnt/recovery
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export LINEAGE_NO_ROOMSERVICE=true
-          export SOONG_USE_SISO=false
-          export USE_SISO=false
-          export TMPDIR=/mnt/tmp
-          source build/envsetup.sh
-          PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
-          RELEASE=$(ls vendor/lineage/release/aconfig/ 2>/dev/null | head -n 1)
-          [ -z "$RELEASE" ] && RELEASE=$(ls build/release/aconfig/ 2>/dev/null | grep -v "root" | head -n 1)
-          echo "Producto detectado: $PRODUCT"
-          echo "Release detectado: $RELEASE"
-          lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
-          mka recoveryimage -j$(nproc)
-          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
-
-      - name: Upload PixelPower Recovery Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelPower-Recovery-miatoll
-          path: /mnt/output/PixelPower-Recovery-miatoll.img
-          retention-days: 7
+          python3 -c '
+          import glob
