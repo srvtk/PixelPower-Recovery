@@ -132,6 +132,9 @@ jobs:
           find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
           find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
           
+          # Eliminar servicios de escritorio innecesarios en frameworks/native
+          rm -rf frameworks/native/services/serialservice
+          
           # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
           
@@ -197,7 +200,3 @@ jobs:
           }
 
           cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
-          ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
-
-      - name: Upload PixelPower Recovery Artifact
-        uses: actions/upload-artifact@v4
