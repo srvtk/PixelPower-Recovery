@@ -177,7 +177,7 @@ jobs:
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
-           - name: Build recovery.img
+                - name: Build recovery.img
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
