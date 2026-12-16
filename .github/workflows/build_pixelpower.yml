@@ -46,15 +46,10 @@ jobs:
           cd /mnt/recovery
           GH="https://github.com"
           repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
-          
-          # Descargar Clang primero en un solo hilo con reintentos para evitar cortes de red
           for i in 1 2 3; do
             repo sync -c --no-clone-bundle --no-tags --optimized-fetch -j1 prebuilts/clang/host/linux-x86 && break || sleep 10
           done
-
-          # Detectar dinámicamente proyectos de compilación y prebuilts esenciales
           DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
-          
           repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 \
             $DYNAMIC_PROJECTS \
             bootable/recovery \
@@ -118,7 +113,6 @@ jobs:
             kernel/xiaomi/sm6250 \
             hardware/xiaomi \
             hardware/sony/timekeep
-
           mkdir -p vendor/xiaomi/miatoll vendor/xiaomi/sm6250-common
           touch vendor/xiaomi/miatoll/miatoll-vendor.mk
           touch vendor/xiaomi/miatoll/BoardConfigVendor.mk
@@ -128,24 +122,13 @@ jobs:
       - name: Clean unnecessary test and CAF directories
         run: |
           cd /mnt/recovery
-          # Conservar archivos raíz (Android.bp/NOTICE) y solo subdirectorios nativos en frameworks/base
           find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
           find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
-          
-          # Eliminar servicios y HALs innecesarios para recovery
           rm -rf frameworks/native/services/serialservice
           rm -rf hardware/interfaces/automotive
-          
-          # Limpiar referencias a módulos de metadatos internos (trendy_team_*)
           find . -name "Android.bp" -exec sed -i '/"trendy_team_[^"]*",\?/d' {} + 2>/dev/null || true
-          
-          # Eliminar plataformas qcom-caf que no corresponden a miatoll
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
-          
-          # Eliminar referencia obsoleta a bootable/deprecated-ota (eliminado en Android 17)
           sed -i '/"bootable\/deprecated-ota",/d' device/xiaomi/sm6250-common/Android.bp
-
-          # Omitir validación de tracking de APIs faltantes en ICU (ausencia de prebuilts/sdk)
           python3 -c '
           path = "external/icu/android_icu4j/Android.bp"
           with open(path, "r") as f:
@@ -156,8 +139,6 @@ jobs:
               with open(path, "w") as f:
                   f.write(content)
           '
-          
-          # Crear stubs de namespaces faltantes por compatibilidad entre lineage-23.2 y lineage-24.0
           for ns in \
             bootable/deprecated-ota \
             vendor/qcom/opensource/commonsys-intf/display \
@@ -193,3 +174,12 @@ jobs:
           echo "Release detectado: $RELEASE"
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc --all) || (echo "=== ERROR DETALLADO DE SOONG ===" && tail -n 120 out/soong/siso_output 2>/dev/null && exit 1)
+          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
+
+      - name: Upload PixelPower Recovery Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelPower-Recovery-miatoll-A17
+          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
+          retention-days: 7
