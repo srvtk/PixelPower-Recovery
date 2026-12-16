@@ -177,7 +177,7 @@ jobs:
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
 
-                - name: Build recovery.img
+      - name: Build recovery.img
         run: |
           cd /mnt/recovery
           export ALLOW_MISSING_DEPENDENCIES=true
@@ -193,12 +193,3 @@ jobs:
           echo "Release detectado: $RELEASE"
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc --all) || (echo "=== ERROR DETALLADO DE SOONG ===" && tail -n 120 out/soong/siso_output 2>/dev/null && exit 1)
-          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll-A17.img
-          ls -lh /mnt/output/PixelPower-Recovery-miatoll-A17.img
-
-      - name: Upload PixelPower Recovery Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelPower-Recovery-miatoll-A17
-          path: /mnt/output/PixelPower-Recovery-miatoll-A17.img
-          retention-days: 7
