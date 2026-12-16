@@ -145,9 +145,8 @@ jobs:
           }
           EOF
           rm -rf frameworks/native/services/serialservice
-          rm -rf hardware/interfaces/biometrics
           rm -rf hardware/interfaces/automotive
-          find hardware/interfaces -mindepth 1 -maxdepth 1 -type d ! -name "authsecret" ! -name "boot" ! -name "common" ! -name "configstore" ! -name "fastboot" ! -name "gatekeeper" ! -name "graphics" ! -name "health" ! -name "keymaster" ! -name "keymint" ! -name "memtrack" ! -name "oemlock" ! -name "power" ! -name "security" ! -name "thermal" ! -name "usb" ! -name "vibrator" ! -name "weaver" -exec rm -rf {} + 2>/dev/null || true
+          find hardware/interfaces -mindepth 1 -maxdepth 1 -type d ! -name "authsecret" ! -name "biometrics" ! -name "boot" ! -name "common" ! -name "configstore" ! -name "fastboot" ! -name "gatekeeper" ! -name "graphics" ! -name "health" ! -name "keymaster" ! -name "keymint" ! -name "memtrack" ! -name "oemlock" ! -name "power" ! -name "security" ! -name "thermal" ! -name "usb" ! -name "vibrator" ! -name "weaver" -exec rm -rf {} + 2>/dev/null || true
           find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
           sed -i '/"bootable\/deprecated-ota",/d' device/xiaomi/sm6250-common/Android.bp
           python3 -c '
@@ -178,6 +177,7 @@ jobs:
           cd /mnt/recovery/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+
       - name: Build recovery.img
         run: |
           cd /mnt/recovery
@@ -194,11 +194,3 @@ jobs:
           echo "Release detectado: $RELEASE"
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc)
-          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
-
-      - name: Upload PixelPower Recovery Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelPower-Recovery-miatoll
-          path: /mnt/output/PixelPower-Recovery-miatoll.img
-          retention-days: 7
