@@ -5,126 +5,83 @@ on:
 
 jobs:
   build:
-    name: Compile PixelPower Recovery
+    name: Build Recovery for miatoll
     runs-on: ubuntu-22.04
+    timeout-minutes: 240
 
     steps:
-      - name: Maximize Free Disk Space & Setup Swap
+      - name: Maximize Build Space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/.ghcup
-          sudo docker system prune -af || true
-          sudo apt-get clean
-          sudo mkdir -p /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
-          sudo chown -R $USER:$USER /mnt/recovery /mnt/output /mnt/git-repo /mnt/tmp
-          sudo fallocate -l 8G /mnt/swapfile
-          sudo chmod 600 /mnt/swapfile
-          sudo mkswap /mnt/swapfile
-          sudo swapon /mnt/swapfile
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          df -h
 
-      - name: Install build dependencies
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 ninja-build
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev \
+            liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils \
+            lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 \
+            device-tree-compiler
 
-      - name: Install Repo tool & Setup Git config
+      - name: Configure Git & Repo
         run: |
-          GH="https://github.com"
-          git clone --depth=1 "${GH}/GerritCodeReview/git-repo.git" /mnt/git-repo
-          sudo cp /mnt/git-repo/repo /usr/local/bin/repo
-          sudo chmod a+x /usr/local/bin/repo
-          git config --global user.name "PixelPower Builder"
-          git config --global user.email "builder@pixelpower.local"
-          git config --global color.ui false
-          git config --global http.postBuffer 1048576000
-          git config --global http.lowSpeedLimit 0
-          git config --global http.lowSpeedTime 999999
+          git config --global user.name "Builder"
+          git config --global user.email "builder@localhost"
+          mkdir -p ~/.bin
+          curl https://googleapis.com > ~/.bin/repo
+          chmod a+x ~/.bin/repo
+          echo "$HOME/.bin" >> $GITHUB_PATH
 
-      - name: Initialize Recovery Source
+      - name: Initialize Workspace & Sync Minimal Manifest
         run: |
-          cd /mnt/recovery
-          GH="https://github.com"
-          repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
-          for i in 1 2 3; do
-            repo sync -c --no-clone-bundle --no-tags --optimized-fetch -j1 prebuilts/clang/host/linux-x86 && break || sleep 10
-          done
-          DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 $DYNAMIC_PROJECTS bootable/recovery vendor/lineage device/lineage/sepolicy device/qcom/sepolicy device/qcom/sepolicy_vndr/legacy-um frameworks/native frameworks/base hardware/qcom-caf/common hardware/qcom-caf/bootctrl kernel/configs system/core system/libbase system/libvintf system/logging system/extras system/vold system/update_engine system/tools/mkbootimg system/tools/aidl system/tools/hidl system/tools/xsdc system/security system/sepolicy system/media external/avb external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux external/libpng external/freetype external/icu external/libxml2 external/kmod hardware/interfaces hardware/libhardware
-      - name: Configure miatoll Local Manifest
-        run: |
-          mkdir -p /mnt/recovery/.repo/local_manifests
-          cat << 'EOF' > /mnt/recovery/.repo/local_manifests/miatoll.xml
+          mkdir -p ~/recovery
+          cd ~/recovery
+          repo init --depth=1 -u https://github.com -b lineage-24.0 --git-lfs
+          
+          # Crear local_manifests con device tree, kernel y la corrección de external/dtc
+          mkdir -p .repo/local_manifests
+          cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" clone-depth="1" />
-            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_hardware_sony_timekeep" path="hardware/sony/timekeep" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project path="device/xiaomi/miatoll" name="LineageOS/android_device_xiaomi_miatoll" remote="github" revision="lineage-24.0" />
+            <project path="device/xiaomi/sm6250-common" name="LineageOS/android_device_xiaomi_sm6250-common" remote="github" revision="lineage-24.0" />
+            <project path="kernel/xiaomi/sm6250" name="LineageOS/android_kernel_xiaomi_sm6250" remote="github" revision="lineage-24.0" />
+            <project path="hardware/xiaomi" name="LineageOS/android_hardware_xiaomi" remote="github" revision="lineage-24.0" />
+            
+            <!-- Solución al error de compilación: faltaba external/dtc -->
+            <project path="external/dtc" name="LineageOS/android_external_dtc" remote="github" revision="lineage-23.0" />
           </manifest>
           EOF
-          cd /mnt/recovery
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 device/xiaomi/miatoll device/xiaomi/sm6250-common kernel/xiaomi/sm6250 hardware/xiaomi hardware/sony/timekeep
-          mkdir -p vendor/xiaomi/miatoll vendor/xiaomi/sm6250-common
-          touch vendor/xiaomi/miatoll/miatoll-vendor.mk vendor/xiaomi/miatoll/BoardConfigVendor.mk vendor/xiaomi/sm6250-common/sm6250-common-vendor.mk vendor/xiaomi/sm6250-common/BoardConfigVendor.mk
 
-      - name: Clean unnecessary directories
-        run: |
-          cd /mnt/recovery
-          find frameworks/base -mindepth 1 -maxdepth 1 -type d ! -name "native" ! -name "include" ! -name "libs" -exec rm -rf {} + 2>/dev/null || true
-          find frameworks/base/libs -mindepth 1 -maxdepth 1 -type d ! -name "androidfw" ! -name "utils" ! -name "storage" ! -name "incident" ! -name "protoutil" -exec rm -rf {} + 2>/dev/null || true
-          cat << 'EOF' > frameworks/base/Android.bp
-          package {
-              default_applicable_licenses: ["frameworks_base_license"],
-          }
-          license {
-              name: "frameworks_base_license",
-              visibility: [":__subpackages__"],
-              license_kinds: ["SPDX-license-identifier-Apache-2.0", "legacy_by_exception_only", "legacy_notice", "legacy_permissive", "legacy_unencumbered"],
-              license_text: ["NOTICE"],
-          }
-          EOF
-          rm -rf frameworks/native/services/serialservice hardware/interfaces/automotive
-          find hardware/interfaces -mindepth 1 -maxdepth 1 -type d ! -name "authsecret" ! -name "biometrics" ! -name "boot" ! -name "common" ! -name "configstore" ! -name "fastboot" ! -name "gatekeeper" ! -name "graphics" ! -name "health" ! -name "keymaster" ! -name "keymint" ! -name "memtrack" ! -name "oemlock" ! -name "power" ! -name "security" ! -name "thermal" ! -name "usb" ! -name "vibrator" ! -name "weaver" -exec rm -rf {} + 2>/dev/null || true
-          python3 -c 'import glob; [open(p,"w").write(open(p).read().replace("libaconfig_android_hardware_biometrics_rust","disabled_biometrics_rust")) for p in glob.glob("**/Android.bp", recursive=True) if "libaconfig_android_hardware_biometrics_rust" in open(p).read()]'
-          sed -i '/rust_aconfig_library/,/}/d' hardware/interfaces/biometrics/Android.bp 2>/dev/null || true
-          find hardware/qcom-caf -mindepth 1 -maxdepth 1 -type d ! -name "common" ! -name "bootctrl" ! -name "sm8150" ! -name "sm6250" -exec rm -rf {} + 2>/dev/null || true
-          sed -i '/"bootable\/deprecated-ota",/d' device/xiaomi/sm6250-common/Android.bp
-          python3 -c 'p="external/icu/android_icu4j/Android.bp"; c=open(p).read(); t="name: \"i18n.module.public.api\","; open(p,"w").write(c.replace(t, t+"\n    unsafe_ignore_missing_latest_api: true,", 1)) if t in c else None'
-          for ns in bootable/deprecated-ota vendor/qcom/opensource/commonsys-intf/display vendor/qcom/opensource/display vendor/qcom/opensource/commonsys-intf/bluetooth vendor/qcom/opensource/commonsys/bluetooth_ext vendor/qcom/opensource/audio vendor/qcom/opensource/dataservices vendor/qcom/opensource/interfaces; do
-            mkdir -p "$ns" && echo "soong_namespace {}" > "$ns/Android.bp"
-          done
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
-      - name: Rebrand to PixelPower Recovery
+      - name: Apply ICU Patch (Android 17 Fix)
         run: |
-          cd /mnt/recovery/bootable/recovery
-          find . -type f -name "*.cpp" -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f -name "*.h" -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f -name "*.rc" -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f -name "*.cpp" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
-          find . -type f -name "*.h" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
-          find . -type f -name "*.rc" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+          cd ~/recovery
+          # Parche preventivo para evitar errores de Android.bp en external/icu si aplica
+          if [ -f "external/icu/android_icu4j/Android.bp" ]; then
+            sed -i 's/errorprone_enabled: true/errorprone_enabled: false/g' external/icu/android_icu4j/Android.bp || true
+          fi
 
-      - name: Build recovery.img
+      - name: Build DTC & Recovery Image
         run: |
-          cd /mnt/recovery
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export LINEAGE_NO_ROOMSERVICE=true
-          export SOONG_USE_SISO=false
-          export USE_SISO=false
-          export WITH_DEXPREOPT=false
-          export DISABLE_DEXPREOPT=true
-          export TMPDIR=/mnt/tmp
+          cd ~/recovery
           source build/envsetup.sh
-          PRODUCT=$(grep -rn "PRODUCT_NAME" device/*/*miatoll* | head -n 1 | awk -F':=' '{print $2}' | xargs)
-          RELEASE=$(ls vendor/lineage/release/aconfig/ 2>/dev/null | head -n 1)
-          [ -z "$RELEASE" ] && RELEASE=$(ls build/release/aconfig/ 2>/dev/null | grep -v "root" | head -n 1)
-          lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
-          mka recoveryimage -j$(nproc)
-          cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
+          lunch lineage_miatoll-ap4a-userdebug || lunch lineage_miatoll-userdebug
+          
+          # Compilar dtc explícitamente primero para el host
+          mka dtc
+          
+          # Compilar el recovery
+          mka recoveryimage
 
-      - name: Upload PixelPower Recovery Artifact
+      - name: Upload Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll
-          path: /mnt/output/PixelPower-Recovery-miatoll.img
-          retention-days: 7
+          path: ~/recovery/out/target/product/miatoll/recovery.img
+          if-no-files-found: error
