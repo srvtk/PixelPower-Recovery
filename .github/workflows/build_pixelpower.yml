@@ -48,7 +48,7 @@ jobs:
             repo sync -c --no-clone-bundle --no-tags --optimized-fetch -j1 prebuilts/clang/host/linux-x86 && break || sleep 10
           done
           DYNAMIC_PROJECTS=$(grep -oE 'path="(build/[^"]+|toolchain/[^"]+|external/go[^"]*|external/starlark-go|external/pogreb|external/python/[^"]+|prebuilts/(build-tools|clang/host/linux-x86|gcc/linux-x86/host/x86_64-linux-glibc2\.17-4\.8|go/linux-x86|ninja/linux-x86|siso[^"]*|jdk/jdk21|rust/linux-x86|misc/linux-x86/[^"]+))"' .repo/manifests/default.xml .repo/manifests/snippets/*.xml 2>/dev/null | cut -d'"' -f2 | sort -u)
-          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 $DYNAMIC_PROJECTS bootable/recovery vendor/lineage device/lineage/sepolicy device/qcom/sepolicy device/qcom/sepolicy_vndr/legacy-um frameworks/native frameworks/base hardware/qcom-caf/common hardware/qcom-caf/bootctrl kernel/configs system/core system/libbase system/libvintf system/logging system/extras system/vold system/update_engine system/tools/mkbootimg system/tools/aidl system/tools/hidl system/tools/xsdc system/security system/sepolicy system/media external/avb external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux external/libpng external/freetype external/icu external/libxml2 hardware/interfaces hardware/libhardware
+          repo sync -c --no-clone-bundle --no-tags --optimized-fetch --prune -j4 $DYNAMIC_PROJECTS bootable/recovery vendor/lineage device/lineage/sepolicy device/qcom/sepolicy device/qcom/sepolicy_vndr/legacy-um frameworks/native frameworks/base hardware/qcom-caf/common hardware/qcom-caf/bootctrl kernel/configs system/core system/libbase system/libvintf system/logging system/extras system/vold system/update_engine system/tools/mkbootimg system/tools/aidl system/tools/hidl system/tools/xsdc system/security system/sepolicy system/media external/avb external/e2fsprogs external/f2fs-tools external/mksh external/toybox external/zlib external/libcxx external/boringssl external/selinux external/libpng external/freetype external/icu external/libxml2 external/kmod hardware/interfaces hardware/libhardware
       - name: Configure miatoll Local Manifest
         run: |
           mkdir -p /mnt/recovery/.repo/local_manifests
@@ -103,6 +103,7 @@ jobs:
           find . -type f -name "*.cpp" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
           find . -type f -name "*.h" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
           find . -type f -name "*.rc" -exec sed -i 's/Android Recovery/PixelPower Recovery/g' {} +
+
       - name: Build recovery.img
         run: |
           cd /mnt/recovery
@@ -120,7 +121,7 @@ jobs:
           lunch ${PRODUCT}-${RELEASE}-userdebug || lunch ${PRODUCT}-trunk_staging-userdebug
           mka recoveryimage -j$(nproc)
           cp out/target/product/miatoll/recovery.img /mnt/output/PixelPower-Recovery-miatoll.img
-          
+
       - name: Upload PixelPower Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
