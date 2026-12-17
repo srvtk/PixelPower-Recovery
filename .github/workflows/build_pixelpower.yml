@@ -28,7 +28,8 @@ jobs:
 
       - name: Install Repo tool & Setup Git config
         run: |
-          git clone --depth=1 "https://github.com" /mnt/git-repo
+          GH="https://github.com"
+          git clone --depth=1 "${GH}/GerritCodeReview/git-repo.git" /mnt/git-repo
           sudo cp /mnt/git-repo/repo /usr/local/bin/repo
           sudo chmod a+x /usr/local/bin/repo
           git config --global user.name "PixelPower Builder"
@@ -41,7 +42,8 @@ jobs:
       - name: Initialize Recovery Source
         run: |
           cd /mnt/recovery
-          repo init --depth=1 -u "https://github.com" -b lineage-24.0 --git-lfs
+          GH="https://github.com"
+          repo init --depth=1 -u "${GH}/LineageOS/android.git" -b lineage-24.0 --git-lfs
           for i in 1 2 3; do
             repo sync -c --no-clone-bundle --no-tags --optimized-fetch -j1 prebuilts/clang/host/linux-x86 && break || sleep 10
           done
@@ -91,6 +93,7 @@ jobs:
           for ns in bootable/deprecated-ota vendor/qcom/opensource/commonsys-intf/display vendor/qcom/opensource/display vendor/qcom/opensource/commonsys-intf/bluetooth vendor/qcom/opensource/commonsys/bluetooth_ext vendor/qcom/opensource/audio vendor/qcom/opensource/dataservices vendor/qcom/opensource/interfaces; do
             mkdir -p "$ns" && echo "soong_namespace {}" > "$ns/Android.bp"
           done
+
       - name: Rebrand to PixelPower Recovery
         run: |
           cd /mnt/recovery/bootable/recovery
