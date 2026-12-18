@@ -5,11 +5,12 @@ on:
 
 jobs:
   build:
+    name: Build Recovery
     runs-on: ubuntu-22.04
     timeout-minutes: 360
 
     steps:
-      - name: Liberar espacio en disco
+      - name: Maximize Build Space
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
@@ -17,28 +18,27 @@ jobs:
           sudo rm -rf "$AGENT_TOOLSDIRECTORY"
           df -h
 
-      - name: Instalar dependencias del sistema
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
 
-      - name: Configurar Git y descargar herramienta repo
+      - name: Setup Git & Repo Tool
         run: |
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           rm -rf ~/.bin ~/git-repo
           mkdir -p ~/.bin
-          curl https://googleapis.com > ~/.bin/repo
+          curl -fL https://googleapis.com -o ~/.bin/repo
           chmod a+x ~/.bin/repo
           echo "$HOME/.bin" >> $GITHUB_PATH
 
-      - name: Inicializar y sincronizar repositorio (LineageOS 24.0)
+      - name: Initialize & Sync Manifest
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
           repo init -u https://github.com -b lineage-24.0 --git-lfs --depth=1
-          
-          # Crear local_manifests para miatoll (Device tree, Kernel y Vendor)
+
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
@@ -52,20 +52,16 @@ jobs:
 
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
-      - name: Aplicar parches (si son necesarios)
-        run: |
-          cd ~/android/lineage
-          # Si tenías un parche pendiente para external/icu/android_icu4j/Android.bp, agrégalo aquí
-
-      - name: Compilar Recovery Image
+      - name: Build Recovery Image
         run: |
           cd ~/android/lineage
           source build/envsetup.sh
           lunch lineage_miatoll-bp2a-userdebug
-          mka recoveryimage
+          mka recoveryimage -j$(nproc --all)
 
-      - name: Subir artefacto (recovery.img)
+      - name: Upload Recovery Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll
           path: ~/android/lineage/out/target/product/miatoll/recovery.img
+          if-no-files-found: error
