@@ -6,82 +6,66 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 240
+    timeout-minutes: 360
 
     steps:
-      - name: Limpiar espacio en disco
+      - name: Liberar espacio en disco
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
-          sudo rm -rf /usr/local/share/boost
-          sudo apt-get clean
+          sudo rm -rf "/usr/local/share/boost"
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
           df -h
 
-      - name: Instalar dependencias de compilación
+      - name: Instalar dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 device-tree-compiler
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
 
-      - name: Configurar Git y clonar Repo actualizado
+      - name: Configurar Git y descargar herramienta repo
         run: |
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           rm -rf ~/.bin ~/git-repo
           mkdir -p ~/.bin
-          git clone --depth=1 https://googlesource.com ~/git-repo
-          cp ~/git-repo/repo ~/.bin/repo
+          curl https://googleapis.com > ~/.bin/repo
           chmod a+x ~/.bin/repo
           echo "$HOME/.bin" >> $GITHUB_PATH
 
-      - name: Inicializar repositorio de Recovery
+      - name: Inicializar y sincronizar repositorio (LineageOS 24.0)
         run: |
-          mkdir -p ~/recovery
-          cd ~/recovery
-          # Si usas tu manifiesto propio de PixelPower, cambia ORG y REPO_NAME aquí:
-          ORG="LineageOS"
-          REPO_NAME="android.git"
-          ~/.bin/repo init --depth=1 -u "https://github.com{ORG}/${REPO_NAME}" -b lineage-23.2 --git-lfs
-
-      - name: Configurar Local Manifests (miatoll + external/dtc)
-        run: |
-          mkdir -p ~/recovery/.repo/local_manifests
-          cat << 'EOF' > ~/recovery/.repo/local_manifests/miatoll.xml
+          mkdir -p ~/android/lineage
+          cd ~/android/lineage
+          repo init -u https://github.com -b lineage-24.0 --git-lfs --depth=1
+          
+          # Crear local_manifests para miatoll (Device tree, Kernel y Vendor)
+          mkdir -p .repo/local_manifests
+          cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <!-- Solución al error de compilación: herramienta dtc -->
-            <project path="external/dtc" name="LineageOS/android_external_dtc" remote="github" revision="lineage-23.2" />
-
-            <!-- Árbol de dispositivo, kernel y vendor para Redmi Note 9S (miatoll) -->
-            <project path="device/xiaomi/miatoll" name="LineageOS/android_device_xiaomi_miatoll" remote="github" revision="lineage-23.2" />
-            <project path="device/xiaomi/sm6250-common" name="LineageOS/android_device_xiaomi_sm6250-common" remote="github" revision="lineage-23.2" />
-            <project path="kernel/xiaomi/sm6250" name="LineageOS/android_kernel_xiaomi_sm6250" remote="github" revision="lineage-23.2" />
-            <project path="hardware/xiaomi" name="LineageOS/android_hardware_xiaomi" remote="github" revision="lineage-23.2" />
+            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-24.0" />
           </manifest>
           EOF
 
-      - name: Sincronizar código fuente (Repo Sync)
-        run: |
-          cd ~/recovery
-          ~/.bin/repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
-      - name: Compilar DTC y Recovery Image
+      - name: Aplicar parches (si son necesarios)
         run: |
-          cd ~/recovery
+          cd ~/android/lineage
+          # Si tenías un parche pendiente para external/icu/android_icu4j/Android.bp, agrégalo aquí
+
+      - name: Compilar Recovery Image
+        run: |
+          cd ~/android/lineage
           source build/envsetup.sh
-          lunch lineage_miatoll-bp2a-userdebug || lunch lineage_miatoll-userdebug
-          
-          # Compilar dtc y asegurar el enlace simbólico por si Ninja lo busca directo
-          mka dtc || true
-          mkdir -p out/host/linux-x86/bin
-          if [ ! -f out/host/linux-x86/bin/dtc ]; then
-            ln -sf /usr/bin/dtc out/host/linux-x86/bin/dtc
-          fi
-          
+          lunch lineage_miatoll-bp2a-userdebug
           mka recoveryimage
 
-      - name: Subir Recovery.img como Artifact
+      - name: Subir artefacto (recovery.img)
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll
-          path: ~/recovery/out/target/product/miatoll/recovery.img
-          if-no-files-found: error
+          path: ~/android/lineage/out/target/product/miatoll/recovery.img
