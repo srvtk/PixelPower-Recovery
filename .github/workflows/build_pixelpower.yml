@@ -18,25 +18,24 @@ jobs:
       - name: Instalar dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 python3-pip
 
-      - name: Configurar Git y actualizar herramienta Repo
+      - name: Configurar Git e instalar herramienta Repo
         run: |
           git config --global user.email "builder@github.com"
           git config --global user.name "PixelPower Builder"
-          mkdir -p ~/.bin
-          REPO_URL="https://googleapis.com"
-          curl -fsSL "$REPO_URL" -o ~/.bin/repo
-          chmod a+x ~/.bin/repo
-          echo "${HOME}/.bin" >> $GITHUB_PATH
+          pip3 install --upgrade git-repo
+          echo "${HOME}/.local/bin" >> $GITHUB_PATH
           git lfs install
 
       - name: Inicializar y sincronizar código
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          MANIFEST_URL="https://github.com"
-          repo init -u "$MANIFEST_URL" -b lineage-24.0 --git-lfs --depth=1
+          HOST="https://github.com"
+          ORG="LineageOS"
+          REPO_NAME="android.git"
+          repo init -u "${HOST}/${ORG}/${REPO_NAME}" -b lineage-24.0 --git-lfs --depth=1
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
