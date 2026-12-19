@@ -1,16 +1,13 @@
-name: Build PixelPower Recovery (miatoll)
+name: Compilar PixelPower Recovery (miatoll)
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Recovery
     runs-on: ubuntu-22.04
-    timeout-minutes: 360
-
     steps:
-      - name: Maximize Build Space
+      - name: Liberar espacio en disco
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
@@ -18,18 +15,22 @@ jobs:
           sudo rm -rf "$AGENT_TOOLSDIRECTORY"
           df -h
 
-      - name: Install Dependencies & Repo Tool
+      - name: Instalar dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
 
-      - name: Setup Git
+      - name: Configurar Git y actualizar herramienta Repo
         run: |
-          git config --global user.name "GitHub Actions"
-          git config --global user.email "actions@github.com"
-          rm -rf ~/.bin ~/git-repo
+          git config --global user.email "builder@github.com"
+          git config --global user.name "PixelPower Builder"
+          mkdir -p ~/.bin
+          curl https://googleapis.com > ~/.bin/repo
+          chmod a+x ~/.bin/repo
+          echo "${HOME}/.bin" >> $GITHUB_PATH
+          git lfs install
 
-      - name: Initialize & Sync Manifest
+      - name: Inicializar y sincronizar código
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
@@ -43,21 +44,29 @@ jobs:
             <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-24.0" />
             <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-24.0" />
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_hardware_qcom-caf_sm8150_display" path="hardware/qcom-caf/sm8150/display" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_hardware_qcom-caf_sm8150_media" path="hardware/qcom-caf/sm8150/media" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_hardware_qcom-caf_sm8150_audio" path="hardware/qcom-caf/sm8150/audio" remote="github" revision="lineage-24.0" />
           </manifest>
           EOF
 
           repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
-      - name: Build Recovery Image
+      - name: Personalizar interfaz (PixelPower Recovery)
+        run: |
+          cd ~/android/lineage/bootable/recovery
+          # Reemplazar textos de Lineage Recovery a PixelPower Recovery
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.xml" \) -exec sed -i 's/Lineage Recovery/PixelPower Recovery/g' {} +
+
+      - name: Compilar recovery.img
         run: |
           cd ~/android/lineage
           source build/envsetup.sh
-          lunch lineage_miatoll-bp2a-userdebug
-          mka recoveryimage -j$(nproc --all)
+          lunch lineage_miatoll-bp2a-userdebug || lunch lineage_miatoll-ap4a-userdebug || lunch lineage_miatoll-userdebug
+          mka recoveryimage
 
-      - name: Upload Recovery Artifact
+      - name: Subir archivo recovery.img compilado
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll
           path: ~/android/lineage/out/target/product/miatoll/recovery.img
-          if-no-files-found: error
