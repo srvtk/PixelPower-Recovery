@@ -25,7 +25,8 @@ jobs:
           git config --global user.email "builder@github.com"
           git config --global user.name "PixelPower Builder"
           mkdir -p ~/.bin
-          curl https://googleapis.com > ~/.bin/repo
+          REPO_URL="https://googleapis.com"
+          curl -fsSL "$REPO_URL" -o ~/.bin/repo
           chmod a+x ~/.bin/repo
           echo "${HOME}/.bin" >> $GITHUB_PATH
           git lfs install
@@ -34,7 +35,8 @@ jobs:
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          repo init -u https://github.com -b lineage-24.0 --git-lfs --depth=1
+          MANIFEST_URL="https://github.com"
+          repo init -u "$MANIFEST_URL" -b lineage-24.0 --git-lfs --depth=1
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
@@ -55,7 +57,6 @@ jobs:
       - name: Personalizar interfaz (PixelPower Recovery)
         run: |
           cd ~/android/lineage/bootable/recovery
-          # Reemplazar textos de Lineage Recovery a PixelPower Recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.xml" \) -exec sed -i 's/Lineage Recovery/PixelPower Recovery/g' {} +
 
       - name: Compilar recovery.img
