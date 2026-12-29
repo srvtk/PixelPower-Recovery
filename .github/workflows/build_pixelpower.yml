@@ -24,8 +24,8 @@ jobs:
         run: |
           git config --global user.email "builder@github.com"
           git config --global user.name "PixelPower Builder"
-          pip3 install --upgrade git-repo
-          echo "${HOME}/.local/bin" >> $GITHUB_PATH
+          sudo curl -sSL https://googleapis.com -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
           git lfs install
 
       - name: Inicializar y sincronizar código
