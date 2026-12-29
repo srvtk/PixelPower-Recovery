@@ -32,22 +32,16 @@ jobs:
         run: |
           mkdir -p ~/android/lineage
           cd ~/android/lineage
-          HOST="https://github.com"
-          ORG="LineageOS"
-          REPO_NAME="android.git"
-          repo init -u "${HOST}/${ORG}/${REPO_NAME}" -b lineage-24.0 --git-lfs --depth=1
+          repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs --depth=1
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_hardware_qcom-caf_sm8150_display" path="hardware/qcom-caf/sm8150/display" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_hardware_qcom-caf_sm8150_media" path="hardware/qcom-caf/sm8150/media" remote="github" revision="lineage-24.0" />
-            <project name="LineageOS/android_hardware_qcom-caf_sm8150_audio" path="hardware/qcom-caf/sm8150/audio" remote="github" revision="lineage-24.0" />
+            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" />
+            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" />
+            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-23.2" />
+            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" />
           </manifest>
           EOF
 
@@ -62,7 +56,7 @@ jobs:
         run: |
           cd ~/android/lineage
           source build/envsetup.sh
-          lunch lineage_miatoll-bp2a-userdebug || lunch lineage_miatoll-ap4a-userdebug || lunch lineage_miatoll-userdebug
+          lunch lineage_miatoll-userdebug
           mka recoveryimage
 
       - name: Subir archivo recovery.img compilado
