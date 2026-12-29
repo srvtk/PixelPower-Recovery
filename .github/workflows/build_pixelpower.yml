@@ -24,10 +24,8 @@ jobs:
         run: |
           git config --global user.email "builder@github.com"
           git config --global user.name "PixelPower Builder"
-          git clone --depth=1 https://github.com /tmp/tools_repo
-          sudo cp /tmp/tools_repo/repo /usr/local/bin/repo
-          sudo chmod a+x /usr/local/bin/repo
-          head -n 1 /usr/local/bin/repo
+          sudo apt-get install -y repo
+          repo --version
           git lfs install
 
       - name: Inicializar y sincronizar código
