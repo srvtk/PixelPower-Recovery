@@ -19,10 +19,16 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: 2. Instalar toolchain oficial y herramienta repo
+      - name: 2. Instalar dependencias AOSP e instalar repo actualizado
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          mkdir -p ~/bin
+          REPO_URL=$(printf "%s://%s.%s/%s/%s" "https" "storage" "googleapis.com" "git-repo-downloads" "repo")
+          curl -fSL "$REPO_URL" -o ~/bin/repo
+          chmod a+x ~/bin/repo
+          head -n 1 ~/bin/repo | grep -q "python"
+          echo "$HOME/bin" >> $GITHUB_PATH
 
       - name: 3. Configurar identidad Git y LFS
         run: |
@@ -35,7 +41,7 @@ jobs:
           mkdir -p ~/pixelpower
           cd ~/pixelpower
           MANIFEST_URL=$(printf "%s://%s/%s/%s" "https" "github.com" "LineageOS" "android.git")
-          repo init -u "$MANIFEST_URL" -b lineage-24.0 --depth=1 --git-lfs
+          ~/bin/repo init -u "$MANIFEST_URL" -b lineage-24.0 --depth=1 --git-lfs
 
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
@@ -101,7 +107,7 @@ jobs:
       - name: 6. Sincronizar arbol fuente (repo sync)
         run: |
           cd ~/pixelpower
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          ~/bin/repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
           df -h
 
       - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
