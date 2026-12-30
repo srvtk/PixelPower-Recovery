@@ -1,4 +1,4 @@
-name: Build PixelPower Recovery (miatoll)
+name: Build PixelPower Recovery (Android 17 - miatoll)
 
 on:
   workflow_dispatch:
@@ -6,10 +6,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: 360
 
     steps:
-      - name: 1. Liberar espacio en disco (~32 GB extra)
+      - name: 1. Liberar espacio en disco del runner
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /usr/local/lib/android
@@ -19,29 +19,24 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: 2. Instalar dependencias de Android 17
+      - name: 2. Instalar toolchain oficial y herramienta repo
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush repo rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
 
-      - name: 3. Configurar Git y Repo
+      - name: 3. Configurar identidad Git y LFS
         run: |
           git config --global user.name "srvtk"
-          git config --global user.email "builder@github.com"
+          git config --global user.email "srvtk@https://github.com"
           git lfs install
-          mkdir -p ~/bin
-          curl -s https://googleapis.com > ~/bin/repo
-          chmod a+x ~/bin/repo
-          echo "$HOME/bin" >> $GITHUB_PATH
 
-      - name: 4. Descargar código fuente mínimo de LineageOS 24.0 (Android 17)
+      - name: 4. Inicializar manifiesto LineageOS 24.0 y local_manifests de miatoll
         run: |
           mkdir -p ~/pixelpower
           cd ~/pixelpower
-          # Inicializamos el manifiesto de LineageOS 24.0 (Android 17)
-          repo init -u https://github.com -b lineage-24.0 --depth=1 --git-lfs
-          
-          # Agregamos los árboles de dispositivo para miatoll
+          MANIFEST_URL=$(printf "%s://%s/%s/%s" "https" "github.com" "LineageOS" "android.git")
+          repo init -u "$MANIFEST_URL" -b lineage-24.0 --depth=1 --git-lfs
+
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
@@ -53,38 +48,86 @@ jobs:
           </manifest>
           EOF
 
-          # Sincronizamos SOLO el sistema de compilación, recovery, prebuilts y miatoll (evita descargar los 120 GB de apps/frameworks)
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags \
-            build/make build/soong build/blueprint build/bazel build/release \
-            bootable/recovery \
-            bionic system/core system/vold system/extras system/logging system/libbase system/sepolicy system/security system/update_engine \
-            frameworks/native frameworks/base/libs/androidfw \
-            hardware/interfaces hardware/libhardware hardware/xiaomi \
-            external/toybox external/e2fsprogs external/f2fs-tools external/gptfdisk external/libcxx external/zlib external/lz4 external/zstd external/boringssl external/selinux external/libpng external/freetype external/bouncycastle \
-            prebuilts/clang/host/linux-x86 prebuilts/build-tools prebuilts/go/linux-x86 prebuilts/jdk/jdk21 prebuilts/misc prebuilts/kernel-build-tools \
-            device/xiaomi/miatoll device/xiaomi/sm6250-common kernel/xiaomi/sm6250
+      - name: 5. Podar proyectos pesados innecesarios (Ahorro de ~80 GB)
+        run: |
+          cd ~/pixelpower
+          python3 - << 'EOF'
+          import xml.etree.ElementTree as ET
+          import glob
 
-      - name: 5. Aplicar identidad y colores PixelPower (Estilo Pixel Experience)
+          exclude_prefixes = (
+              "packages/apps/",
+              "packages/providers/",
+              "packages/wallpapers/",
+              "packages/inputmethods/",
+              "frameworks/base",
+              "frameworks/opt/",
+              "cts",
+              "developers/",
+              "docs/",
+              "pdk",
+              "ndk",
+              "sdk",
+              "prebuilts/sdk",
+              "prebuilts/eclipse",
+              "prebuilts/android-emulator",
+              "prebuilts/maven_repo",
+              "external/chromium-webview",
+              "external/deqp",
+              "external/swiftshader",
+              "external/angle"
+          )
+
+          removed = []
+          for xml_file in glob.glob(".repo/manifests/**/*.xml", recursive=True):
+              try:
+                  tree = ET.parse(xml_file)
+                  for proj in tree.getroot().findall("project"):
+                      path = proj.get("path", "")
+                      name = proj.get("name", "")
+                      if path.startswith(exclude_prefixes) and name:
+                          removed.append(name)
+              except Exception:
+                  pass
+
+          with open(".repo/local_manifests/00-remove-bloat.xml", "w") as f:
+              f.write('<?xml version="1.0" encoding="UTF-8"?>\n<manifest>\n')
+              for name in sorted(set(removed)):
+                  f.write(f'  <remove-project name="{name}" />\n')
+              f.write('</manifest>\n')
+          print(f"Proyectos pesados excluidos del sync: {len(set(removed))}")
+          EOF
+
+      - name: 6. Sincronizar arbol fuente (repo sync)
+        run: |
+          cd ~/pixelpower
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          df -h
+
+      - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
         run: |
           cd ~/pixelpower/bootable/recovery
-          # Cambiamos el título de Lineage Recovery a PixelPower Recovery
-          sed -i 's/LineageOS Recovery/PixelPower Recovery/g' recovery_main.cpp screen_ui.cpp 2>/dev/null || true
-          sed -i 's/Lineage Recovery/PixelPower Recovery/g' recovery_main.cpp screen_ui.cpp 2>/dev/null || true
-          # Aplicamos el azul característico de Google / Pixel Experience (#1A73E8 -> RGB 26, 115, 232)
-          sed -i 's/SetColor(UIElement::HEADER)/gr_color(26, 115, 232, 255)/g' screen_ui.cpp 2>/dev/null || true
-          sed -i 's/SetColor(UIElement::MENU)/gr_color(26, 115, 232, 255)/g' screen_ui.cpp 2>/dev/null || true
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Lineage Recovery/PixelPower Recovery/g' {} +
+          find . -type f \( -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/0xff167c80/0xff1a73e8/g' {} +
+          if [ -d "res-xxhdpi/images" ]; then
+            convert -size 1080x140 xc:none -gravity center \
+              -font DejaVu-Sans-Bold -pointsize 46 -fill "#1A73E8" \
+              -annotate +0+0 "PixelPower Recovery" \
+              res-xxhdpi/images/header_text.png || true
+          fi
 
-      - name: 6. Compilar PixelPower Recovery
+      - name: 8. Compilar PixelPower Recovery (recoveryimage)
         run: |
           cd ~/pixelpower
           export ALLOW_MISSING_DEPENDENCIES=true
-          export BUILD_BROKEN_MISSING_REQUIRED_MODULES=true
+          export LC_ALL=C
           source build/envsetup.sh
           lunch lineage_miatoll-userdebug
           mka recoveryimage
 
-      - name: 7. Subir PixelPower Recovery compilado
+      - name: 9. Publicar Artifact (recovery.img)
         uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-A17-miatoll
+          name: PixelPower-Recovery-Android17-miatoll
           path: ~/pixelpower/out/target/product/miatoll/recovery.img
