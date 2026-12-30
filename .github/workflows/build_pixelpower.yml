@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: 1. Liberar espacio en disco del runner
+      - name: 1. Liberar espacio en raiz y preparar volumen /mnt (~130 GB totales)
         run: |
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /usr/local/lib/android
@@ -17,6 +17,9 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force
           sudo apt-get clean
+          sudo mkdir -p /mnt/pixelpower
+          sudo chown -R $USER:$USER /mnt/pixelpower
+          ln -s /mnt/pixelpower ~/pixelpower
           df -h
 
       - name: 2. Instalar dependencias AOSP e instalar repo actualizado
@@ -38,8 +41,7 @@ jobs:
 
       - name: 4. Inicializar manifiesto LineageOS 24.0 y local_manifests de miatoll
         run: |
-          mkdir -p ~/pixelpower
-          cd ~/pixelpower
+          cd /mnt/pixelpower
           MANIFEST_URL=$(printf "%s://%s/%s/%s" "https" "github.com" "LineageOS" "android.git")
           ~/bin/repo init -u "$MANIFEST_URL" -b lineage-24.0 --depth=1 --git-lfs
 
@@ -54,9 +56,9 @@ jobs:
           </manifest>
           EOF
 
-      - name: 5. Podar proyectos pesados innecesarios (Ahorro de ~80 GB)
+      - name: 5. Podar proyectos pesados innecesarios (Ahorro de ~90 GB)
         run: |
-          cd ~/pixelpower
+          cd /mnt/pixelpower
           python3 - << 'EOF'
           import xml.etree.ElementTree as ET
           import glob
@@ -66,22 +68,36 @@ jobs:
               "packages/providers/",
               "packages/wallpapers/",
               "packages/inputmethods/",
+              "packages/screensavers/",
               "frameworks/base",
               "frameworks/opt/",
+              "frameworks/av",
+              "frameworks/ml",
               "cts",
               "developers/",
               "docs/",
               "pdk",
               "ndk",
               "sdk",
+              "test/",
               "prebuilts/sdk",
               "prebuilts/eclipse",
               "prebuilts/android-emulator",
               "prebuilts/maven_repo",
+              "prebuilts/qemu-kernel",
+              "prebuilts/checkstyle",
+              "prebuilts/ktlint",
               "external/chromium-webview",
               "external/deqp",
               "external/swiftshader",
-              "external/angle"
+              "external/angle",
+              "external/mesa3d",
+              "external/v8",
+              "external/icu",
+              "external/cldr",
+              "external/autotest",
+              "external/ltp",
+              "external/crosvm"
           )
 
           removed = []
@@ -104,15 +120,15 @@ jobs:
           print(f"Proyectos pesados excluidos del sync: {len(set(removed))}")
           EOF
 
-      - name: 6. Sincronizar arbol fuente (repo sync)
+      - name: 6. Sincronizar arbol fuente en /mnt/pixelpower (repo sync)
         run: |
-          cd ~/pixelpower
+          cd /mnt/pixelpower
           ~/bin/repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
           df -h
 
       - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
         run: |
-          cd ~/pixelpower/bootable/recovery
+          cd /mnt/pixelpower/bootable/recovery
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Lineage Recovery/PixelPower Recovery/g' {} +
           find . -type f \( -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/0xff167c80/0xff1a73e8/g' {} +
@@ -125,7 +141,7 @@ jobs:
 
       - name: 8. Compilar PixelPower Recovery (recoveryimage)
         run: |
-          cd ~/pixelpower
+          cd /mnt/pixelpower
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
           source build/envsetup.sh
@@ -136,4 +152,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-Android17-miatoll
-          path: ~/pixelpower/out/target/product/miatoll/recovery.img
+          path: /mnt/pixelpower/out/target/product/miatoll/recovery.img
