@@ -3,153 +3,116 @@ name: Build PixelPower Recovery (Android 17 - miatoll)
 on:
   workflow_dispatch:
 
+env:
+  TMPDIR: /mnt/tmp
+  XDG_CACHE_HOME: /mnt/cache
+  USE_CCACHE: 0
+
 jobs:
   build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 360
+    runs-on: ubuntu-latest
 
     steps:
-      - name: 1. Liberar espacio en raiz y preparar volumen /mnt (~130 GB totales)
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 1. Liberar espacio en raiz y preparar volumen /mnt
         run: |
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
-          sudo docker image prune --all --force
+          echo "=== Espacio inicial ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -a -f || true
           sudo apt-get clean
-          sudo mkdir -p /mnt/pixelpower
-          sudo chown -R $USER:$USER /mnt/pixelpower
-          ln -s /mnt/pixelpower ~/pixelpower
+          sudo mkdir -p /mnt/pixelpower /mnt/tmp /mnt/cache
+          sudo chown -R $USER:$USER /mnt/pixelpower /mnt/tmp /mnt/cache
+          echo "=== Espacio tras limpieza ==="
           df -h
 
       - name: 2. Instalar dependencias AOSP e instalar repo actualizado
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev \
+            lib32z1-dev libelf-dev liblz4-tool libncurses6 libncurses-dev \
+            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush \
+            rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3
           mkdir -p ~/bin
-          REPO_URL=$(printf "%s://%s.%s/%s/%s" "https" "storage" "googleapis.com" "git-repo-downloads" "repo")
-          curl -fSL "$REPO_URL" -o ~/bin/repo
+          curl -s https://googleapis.com > ~/bin/repo
           chmod a+x ~/bin/repo
-          head -n 1 ~/bin/repo | grep -q "python"
           echo "$HOME/bin" >> $GITHUB_PATH
 
       - name: 3. Configurar identidad Git y LFS
         run: |
-          git config --global user.name "srvtk"
-          git config --global user.email "srvtk@https://github.com"
+          git config --global user.name "PixelPower Builder"
+          git config --global user.email "builder@pixelpower.local"
+          git config --global color.ui false
           git lfs install
 
       - name: 4. Inicializar manifiesto LineageOS 24.0 y local_manifests de miatoll
         run: |
           cd /mnt/pixelpower
-          MANIFEST_URL=$(printf "%s://%s/%s/%s" "https" "github.com" "LineageOS" "android.git")
-          ~/bin/repo init -u "$MANIFEST_URL" -b lineage-24.0 --depth=1 --git-lfs
-
+          repo init -u https://github.com -b lineage-24.0 --git-lfs --depth=1
           mkdir -p .repo/local_manifests
-          cat << 'EOF' > .repo/local_manifests/miatoll.xml
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" />
-            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-22.2" />
-            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" />
-          </manifest>
-          EOF
+          if [ -d "$GITHUB_WORKSPACE/local_manifests" ]; then
+            cp -r "$GITHUB_WORKSPACE/local_manifests/"* .repo/local_manifests/
+          elif [ -f "$GITHUB_WORKSPACE/miatoll.xml" ]; then
+            cp "$GITHUB_WORKSPACE/miatoll.xml" .repo/local_manifests/
+          fi
 
       - name: 5. Podar proyectos pesados innecesarios (Ahorro de ~90 GB)
         run: |
           cd /mnt/pixelpower
-          python3 - << 'EOF'
-          import xml.etree.ElementTree as ET
-          import glob
-
-          exclude_prefixes = (
-              "packages/apps/",
-              "packages/providers/",
-              "packages/wallpapers/",
-              "packages/inputmethods/",
-              "packages/screensavers/",
-              "frameworks/base",
-              "frameworks/opt/",
-              "frameworks/av",
-              "frameworks/ml",
-              "cts",
-              "developers/",
-              "docs/",
-              "pdk",
-              "ndk",
-              "sdk",
-              "test/",
-              "prebuilts/sdk",
-              "prebuilts/eclipse",
-              "prebuilts/android-emulator",
-              "prebuilts/maven_repo",
-              "prebuilts/qemu-kernel",
-              "prebuilts/checkstyle",
-              "prebuilts/ktlint",
-              "external/chromium-webview",
-              "external/deqp",
-              "external/swiftshader",
-              "external/angle",
-              "external/mesa3d",
-              "external/v8",
-              "external/icu",
-              "external/cldr",
-              "external/autotest",
-              "external/ltp",
-              "external/crosvm"
-          )
-
-          removed = []
-          for xml_file in glob.glob(".repo/manifests/**/*.xml", recursive=True):
-              try:
-                  tree = ET.parse(xml_file)
-                  for proj in tree.getroot().findall("project"):
-                      path = proj.get("path", "")
-                      name = proj.get("name", "")
-                      if path.startswith(exclude_prefixes) and name:
-                          removed.append(name)
-              except Exception:
-                  pass
-
-          with open(".repo/local_manifests/00-remove-bloat.xml", "w") as f:
-              f.write('<?xml version="1.0" encoding="UTF-8"?>\n<manifest>\n')
-              for name in sorted(set(removed)):
-                  f.write(f'  <remove-project name="{name}" />\n')
-              f.write('</manifest>\n')
-          print(f"Proyectos pesados excluidos del sync: {len(set(removed))}")
+          cat << 'EOF' > .repo/local_manifests/zz_prune_heavy.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_arm64" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86" />
+            <remove-project name="LineageOS/android_external_chromium-webview_prebuilt_x86_64" />
+            <remove-project name="platform/prebuilts/clang/host/darwin-x86" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/aarch64/aarch64-linux-android-4.9" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/arm/arm-linux-androideabi-4.9" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/x86/x86_64-linux-android-4.9" />
+            <remove-project name="platform/prebuilts/go/darwin-x86" />
+            <remove-project name="platform/prebuilts/rust/darwin-x86" />
+            <remove-project name="platform/prebuilts/build-tools" />
+            <remove-project name="platform/cts" />
+            <remove-project name="platform/developers/build" />
+            <remove-project name="platform/developers/demos" />
+            <remove-project name="platform/developers/samples/android" />
+          </manifest>
           EOF
 
       - name: 6. Sincronizar arbol fuente en /mnt/pixelpower (repo sync)
         run: |
           cd /mnt/pixelpower
-          ~/bin/repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+          echo "=== Espacio despues de repo sync ==="
           df -h
 
       - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
         run: |
-          cd /mnt/pixelpower/bootable/recovery
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/LineageOS Recovery/PixelPower Recovery/g' {} +
-          find . -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.rc" \) -exec sed -i 's/Lineage Recovery/PixelPower Recovery/g' {} +
-          find . -type f \( -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/0xff167c80/0xff1a73e8/g' {} +
-          if [ -d "res-xxhdpi/images" ]; then
-            convert -size 1080x140 xc:none -gravity center \
-              -font DejaVu-Sans-Bold -pointsize 46 -fill "#1A73E8" \
-              -annotate +0+0 "PixelPower Recovery" \
-              res-xxhdpi/images/header_text.png || true
+          cd /mnt/pixelpower
+          if [ -d "$GITHUB_WORKSPACE/overlay" ]; then
+            cp -r "$GITHUB_WORKSPACE/overlay/"* .
+          fi
+          if [ -f "$GITHUB_WORKSPACE/customize.sh" ]; then
+            bash "$GITHUB_WORKSPACE/customize.sh"
           fi
 
       - name: 8. Compilar PixelPower Recovery (recoveryimage)
         run: |
           cd /mnt/pixelpower
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export LC_ALL=C
           source build/envsetup.sh
-          lunch lineage_miatoll-userdebug
-          mka recoveryimage
+          lunch lineage_miatoll-bp2a-userdebug || lunch lineage_miatoll-ap4a-userdebug || lunch lineage_miatoll-userdebug
+          mka recoveryimage -j$(nproc --all)
+          echo "=== Espacio despues de compilar ==="
+          df -h
 
       - name: 9. Publicar Artifact (recovery.img)
         uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-Android17-miatoll
+          name: PixelPower-Recovery-miatoll
           path: /mnt/pixelpower/out/target/product/miatoll/recovery.img
+          if-no-files-found: error
