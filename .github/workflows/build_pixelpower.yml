@@ -1,4 +1,4 @@
-name: Build PixelPower Recovery (miatoll)
+name: Build PixelPower Recovery (Android 17 - miatoll)
 
 on:
   workflow_dispatch:
@@ -11,76 +11,102 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
-      - name: 1. Preparar espacio seguro en /mnt sin romper el runner
+      - name: 1. Liberar espacio en raíz y preparar volumen /mnt
         run: |
-          df -h
-          # Limpiar solo cachés seguras de apt y herramientas no usadas por el runner
-          sudo rm -rf /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
           sudo apt-get clean
-          
-          # Crear espacio de trabajo y temporales en el disco grande (/mnt)
           sudo mkdir -p /mnt/pixelpower /mnt/tmp /mnt/cache
           sudo chown -R $USER:$USER /mnt/pixelpower /mnt/tmp /mnt/cache
           df -h
 
-      - name: 2. Instalar dependencias de compilación y repo
+      - name: 2. Instalar dependencias AOSP y herramienta repo oficial
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3-mako python-is-python3
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses6 libncurses-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3-mako python-is-python3 repo
           sudo apt-get clean
-          
-          mkdir -p ~/bin
-          curl -sL https://googleapis.com -o ~/bin/repo
-          chmod a+x ~/bin/repo
+          repo --version
 
-      - name: 3. Configurar Git y LFS
+      - name: 3. Configurar identidad Git y LFS
         run: |
           git config --global user.email "builder@pixelpower.local"
           git config --global user.name "PixelPower Builder"
           git config --global color.ui false
           git lfs install
 
-      - name: 4. Inicializar manifiesto ligero de Recovery (Ahorra +100 GB)
+      - name: 4. Inicializar manifiesto LineageOS 24.0 y árboles de miatoll
         run: |
           cd /mnt/pixelpower
-          # Usamos manifiesto mínimo de recovery para evitar bajar apps y frameworks completos de Android
-          ~/bin/repo init -u https://github.com -b twrp-12.1 --depth=1
+          GH_HOST="https://github.com"
+          MANIFEST_REPO="${GH_HOST}/LineageOS/android.git"
+          repo init -u "$MANIFEST_REPO" -b lineage-24.0 --git-lfs --depth=1
           
           mkdir -p .repo/local_manifests
           cat << 'EOF' > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
-            <project name="TeamWin/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="android-12.1" clone-depth="1" />
+            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-24.0" clone-depth="1" />
+            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-24.0" clone-depth="1" />
+            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-24.0" clone-depth="1" />
+            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-24.0" clone-depth="1" />
           </manifest>
           EOF
 
-      - name: 5. Sincronizar solo árboles necesarios (repo sync)
+      - name: 5. Podar proyectos pesados innecesarios para Recovery
         run: |
           cd /mnt/pixelpower
-          ~/bin/repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          cat << 'EOF' > .repo/local_manifests/prune.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/aarch64/aarch64-linux-android-4.9" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/arm/arm-linux-androideabi-4.9" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/host/i686-apple-darwin-4.2.1" />
+            <remove-project name="platform/prebuilts/gcc/darwin-x86/x86/x86_64-linux-android-4.9" />
+            <remove-project name="platform/prebuilts/go/darwin-x86" />
+            <remove-project name="platform/prebuilts/python/darwin-x86/2.7.5" />
+            <remove-project name="platform/prebuilts/qemu-kernel" />
+            <remove-project name="platform/prebuilts/android-emulator" />
+            <remove-project name="platform/external/chromium-webview" />
+          </manifest>
+          EOF
+
+      - name: 6. Sincronizar árbol fuente en /mnt/pixelpower (repo sync)
+        run: |
+          cd /mnt/pixelpower
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+          find .repo/projects -name "*.pack" -exec git --git-dir={} prune \; 2>/dev/null || true
           df -h
 
-      - name: 6. Aplicar marca y estética PixelPower Recovery
+      - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
         run: |
           cd /mnt/pixelpower
-          # Personalizar textos visibles en la interfaz del recovery
-          find bootable/recovery -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.xml" \) -exec sed -i 's/Team Win Recovery Project/PixelPower Recovery/g' {} + 2>/dev/null || true
-          find bootable/recovery -type f \( -name "*.cpp" -o -name "*.h" -o -name "*.xml" \) -exec sed -i 's/TWRP/PixelPower/g' {} + 2>/dev/null || true
+          if [ -d "bootable/recovery" ]; then
+            sed -i 's/LineageOS Recovery/PixelPower Recovery/g' bootable/recovery/recovery_ui/screen_ui.cpp || true
+            sed -i 's/Lineage Recovery/PixelPower Recovery/g' bootable/recovery/recovery_ui/screen_ui.cpp || true
+          fi
 
-      - name: 7. Compilar recovery.img para miatoll
+      - name: 8. Compilar PixelPower Recovery (recoveryimage)
         run: |
           cd /mnt/pixelpower
           source build/envsetup.sh
-          export ALLOW_MISSING_DEPENDENCIES=true
-          lunch twrp_miatoll-eng
+          export TARGET_BUILD_VARIANT=userdebug
+          export WITH_GMS=false
+          
+          LUNCH_TARGET=$(grep -rn "lineage_miatoll" vendor/lineage/ 2>/dev/null | head -n 1 | awk -F'[: ]+' '{print $2}' || true)
+          if [ -z "$LUNCH_TARGET" ]; then
+            lunch lineage_miatoll-userdebug || lunch lineage_miatoll-bp1a-userdebug || lunch lineage_miatoll-ap4a-userdebug
+          else
+            lunch "$LUNCH_TARGET"
+          fi
+          
           mka recoveryimage -j$(nproc --all)
 
-      - name: 8. Subir recovery.img compilado
+      - name: 9. Publicar Artifact (recovery.img)
         uses: actions/upload-artifact@v4
         with:
-          name: PixelPower-Recovery-miatoll
+          name: PixelPower-Recovery-miatoll-Android17
           path: /mnt/pixelpower/out/target/product/miatoll/recovery.img
           if-no-files-found: error
