@@ -54,25 +54,40 @@ jobs:
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-24.0" clone-depth="1" />
           </manifest>
           EOF
-
+          
       - name: 5. Podar proyectos pesados innecesarios para Recovery
         run: |
           cd /mnt/pixelpower
-          cat << 'EOF' > .repo/local_manifests/prune.xml
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <remove-project name="platform/prebuilts/gcc/darwin-x86/aarch64/aarch64-linux-android-4.9" />
-            <remove-project name="platform/prebuilts/gcc/darwin-x86/arm/arm-linux-androideabi-4.9" />
-            <remove-project name="platform/prebuilts/gcc/darwin-x86/host/i686-apple-darwin-4.2.1" />
-            <remove-project name="platform/prebuilts/gcc/darwin-x86/x86/x86_64-linux-android-4.9" />
-            <remove-project name="platform/prebuilts/go/darwin-x86" />
-            <remove-project name="platform/prebuilts/python/darwin-x86/2.7.5" />
-            <remove-project name="platform/prebuilts/qemu-kernel" />
-            <remove-project name="platform/prebuilts/android-emulator" />
-            <remove-project name="platform/external/chromium-webview" />
-          </manifest>
-          EOF
+          python3 - << 'EOF'
+          import subprocess, xml.etree.ElementTree as ET
 
+          manifest_xml = subprocess.check_output(["repo", "manifest", "-r"])
+          root = ET.fromstring(manifest_xml)
+          existing = {p.attrib["name"] for p in root.findall("project") if "name" in p.attrib}
+
+          unwanted_prefixes = (
+              "platform/prebuilts/gcc/darwin-x86",
+              "platform/prebuilts/clang/host/darwin-x86",
+              "platform/prebuilts/go/darwin-x86",
+              "platform/prebuilts/rust/darwin-x86",
+              "platform/prebuilts/python/darwin-x86",
+              "platform/prebuilts/qemu-kernel",
+              "platform/prebuilts/android-emulator",
+              "platform/external/chromium-webview",
+              "platform/cts",
+              "platform/developers",
+              "platform/docs",
+          )
+
+          to_remove = sorted(name for name in existing if name.startswith(unwanted_prefixes))
+          with open(".repo/local_manifests/prune.xml", "w") as f:
+              f.write('<?xml version="1.0" encoding="UTF-8"?>\n<manifest>\n')
+              for name in to_remove:
+                  f.write(f'  <remove-project name="{name}" />\n')
+              f.write('</manifest>\n')
+          print(f"Proyectos podados dinámicamente: {len(to_remove)}")
+          EOF
+          
       - name: 6. Sincronizar árbol fuente en /mnt/pixelpower (repo sync)
         run: |
           cd /mnt/pixelpower
