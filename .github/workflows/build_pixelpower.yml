@@ -37,29 +37,41 @@ jobs:
           git config --global color.ui false
           git lfs install
 
-      - name: 4. Inicializar manifiesto LineageOS 24.0 y árboles de miatoll
+      - name: 4. Inicializar manifiesto LineageOS 24.0 y árboles reales de miatoll
         run: |
           cd /mnt/pixelpower
           GH_HOST="https://github.com"
           MANIFEST_REPO="${GH_HOST}/LineageOS/android.git"
           repo init -u "$MANIFEST_REPO" -b lineage-24.0 --git-lfs --depth=1
           
+          # Detectar automáticamente la rama válida más reciente del kernel sm6250
+          KERNEL_REPO="${GH_HOST}/LineageOS/android_kernel_xiaomi_sm6250.git"
+          KERNEL_REV="lineage-23.0"
+          for br in lineage-24.0 lineage-23.2 lineage-23.1 lineage-23.0 lineage-22.2 lineage-22.1 lineage-21; do
+            if git ls-remote --heads "$KERNEL_REPO" "$br" | grep -q "$br"; then
+              KERNEL_REV="$br"
+              break
+            fi
+          done
+          echo "Rama detectada para kernel sm6250: $KERNEL_REV"
+          
           mkdir -p .repo/local_manifests
-          cat << 'EOF' > .repo/local_manifests/miatoll.xml
+          cat << EOF > .repo/local_manifests/miatoll.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
             <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
             <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="lineage-23.2" clone-depth="1" />
+            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="${KERNEL_REV}" clone-depth="1" />
             <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
           </manifest>
           EOF
-          
-      - name: 5. Podar proyectos pesados innecesarios para Recovery
+
+      - name: 5. Poda agresiva de proyectos pesados innecesarios para Recovery
         run: |
           cd /mnt/pixelpower
           python3 - << 'EOF'
           import subprocess, xml.etree.ElementTree as ET
+
           manifest_xml = subprocess.check_output(["repo", "manifest"])
           root = ET.fromstring(manifest_xml)
           existing = {p.attrib["name"] for p in root.findall("project") if "name" in p.attrib}
@@ -72,10 +84,28 @@ jobs:
               "platform/prebuilts/python/darwin-x86",
               "platform/prebuilts/qemu-kernel",
               "platform/prebuilts/android-emulator",
+              "platform/prebuilts/rust-toolchain",
               "platform/external/chromium-webview",
+              "platform/external/mesa3d",
+              "platform/external/swiftshader",
+              "platform/external/angle",
+              "platform/external/deqp",
+              "platform/external/skia",
+              "platform/external/webrtc",
+              "platform/frameworks/base",
+              "platform/frameworks/opt",
+              "platform/frameworks/av",
+              "platform/packages/apps",
+              "platform/packages/inputmethods",
+              "platform/packages/providers",
+              "platform/packages/screensavers",
+              "platform/packages/wallpapers",
               "platform/cts",
               "platform/developers",
               "platform/docs",
+              "platform/sdk",
+              "platform/pdk",
+              "platform/gdk",
           )
 
           to_remove = sorted(name for name in existing if name.startswith(unwanted_prefixes))
@@ -86,12 +116,12 @@ jobs:
               f.write('</manifest>\n')
           print(f"Proyectos podados dinámicamente: {len(to_remove)}")
           EOF
-          
-      - name: 6. Sincronizar árbol fuente en /mnt/pixelpower (repo sync)
+
+      - name: 6. Sincronizar árbol ligero en /mnt/pixelpower (repo sync)
         run: |
           cd /mnt/pixelpower
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
-          find .repo/projects -name "*.pack" -exec git --git-dir={} prune \; 2>/dev/null || true
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune --fail-fast
+          rm -rf .repo/project-objects/*.git/objects/pack/*.pack 2>/dev/null || true
           df -h
 
       - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
