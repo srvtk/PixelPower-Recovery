@@ -1,7 +1,12 @@
-name: Build PixelPower Recovery (Android 17 - miatoll)
+name: Build PixelPower Recovery (miatoll - Android 17)
 
 on:
   workflow_dispatch:
+    inputs:
+      clean_build:
+        description: 'Limpiar directorio out antes de compilar'
+        required: false
+        default: 'true'
 
 env:
   TMPDIR: /mnt/tmp
@@ -10,145 +15,105 @@ env:
   ALLOW_MISSING_DEPENDENCIES: true
 
 jobs:
-  build:
-    runs-on: ubuntu-24.04
+  build-recovery:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
 
     steps:
-      - name: 1. Liberar espacio en raíz y preparar volumen /mnt
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
-          sudo docker image prune --all --force || true
-          sudo apt-get clean
-          sudo mkdir -p /mnt/pixelpower /mnt/tmp /mnt/cache
-          sudo chown -R $USER:$USER /mnt/pixelpower /mnt/tmp /mnt/cache
-          df -h
-
-      - name: 2. Instalar dependencias AOSP y herramienta repo oficial
+      # 1. Preparar entorno y dependencias básicas
+      - name: 1. Instalar dependencias de compilación
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses6 libncurses-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3-mako python-is-python3 repo
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 repo
+
+      # 2. Liberar el máximo espacio posible en disco
+      - name: 2. Liberar espacio en el runner
+        run: |
+          echo "=== Espacio inicial ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/share/powershell
+          sudo docker image prune --all --force || true
           sudo apt-get clean
-          repo --version
-
-      - name: 3. Configurar identidad Git y LFS
-        run: |
-          git config --global user.email "builder@pixelpower.local"
-          git config --global user.name "PixelPower Builder"
-          git config --global color.ui false
-          git lfs install
-
-      - name: 4. Inicializar manifiesto LineageOS 24.0 y árboles reales de miatoll
-        run: |
-          cd /mnt/pixelpower
-          GH_HOST="https://github.com"
-          MANIFEST_REPO="${GH_HOST}/LineageOS/android.git"
-          repo init -u "$MANIFEST_REPO" -b lineage-24.0 --git-lfs --depth=1
-          
-          # Detectar automáticamente la rama válida más reciente del kernel sm6250
-          KERNEL_REPO="${GH_HOST}/LineageOS/android_kernel_xiaomi_sm6250.git"
-          KERNEL_REV="lineage-23.0"
-          for br in lineage-24.0 lineage-23.2 lineage-23.1 lineage-23.0 lineage-22.2 lineage-22.1 lineage-21; do
-            if git ls-remote --heads "$KERNEL_REPO" "$br" | grep -q "$br"; then
-              KERNEL_REV="$br"
-              break
-            fi
-          done
-          echo "Rama detectada para kernel sm6250: $KERNEL_REV"
-          
-          mkdir -p .repo/local_manifests
-          cat << EOF > .repo/local_manifests/miatoll.xml
-          <?xml version="1.0" encoding="UTF-8"?>
-          <manifest>
-            <project name="LineageOS/android_device_xiaomi_miatoll" path="device/xiaomi/miatoll" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_device_xiaomi_sm6250-common" path="device/xiaomi/sm6250-common" remote="github" revision="lineage-23.2" clone-depth="1" />
-            <project name="LineageOS/android_kernel_xiaomi_sm6250" path="kernel/xiaomi/sm6250" remote="github" revision="${KERNEL_REV}" clone-depth="1" />
-            <project name="LineageOS/android_hardware_xiaomi" path="hardware/xiaomi" remote="github" revision="lineage-23.2" clone-depth="1" />
-          </manifest>
-          EOF
-
-      - name: 5. Poda agresiva de proyectos pesados innecesarios para Recovery
-        run: |
-          cd /mnt/pixelpower
-          python3 - << 'EOF'
-          import subprocess, xml.etree.ElementTree as ET
-
-          manifest_xml = subprocess.check_output(["repo", "manifest"])
-          root = ET.fromstring(manifest_xml)
-          existing = {p.attrib["name"] for p in root.findall("project") if "name" in p.attrib}
-
-          unwanted_prefixes = (
-              "platform/prebuilts/gcc/darwin-x86",
-              "platform/prebuilts/clang/host/darwin-x86",
-              "platform/prebuilts/go/darwin-x86",
-              "platform/prebuilts/rust/darwin-x86",
-              "platform/prebuilts/python/darwin-x86",
-              "platform/prebuilts/qemu-kernel",
-              "platform/prebuilts/android-emulator",
-              "platform/prebuilts/rust-toolchain",
-              "platform/external/chromium-webview",
-              "platform/external/mesa3d",
-              "platform/external/swiftshader",
-              "platform/external/angle",
-              "platform/external/deqp",
-              "platform/external/skia",
-              "platform/external/webrtc",
-              "platform/frameworks/base",
-              "platform/frameworks/opt",
-              "platform/frameworks/av",
-              "platform/packages/apps",
-              "platform/packages/inputmethods",
-              "platform/packages/providers",
-              "platform/packages/screensavers",
-              "platform/packages/wallpapers",
-              "platform/cts",
-              "platform/developers",
-              "platform/docs",
-              "platform/sdk",
-              "platform/pdk",
-              "platform/gdk",
-          )
-
-          to_remove = sorted(name for name in existing if name.startswith(unwanted_prefixes))
-          with open(".repo/local_manifests/prune.xml", "w") as f:
-              f.write('<?xml version="1.0" encoding="UTF-8"?>\n<manifest>\n')
-              for name in to_remove:
-                  f.write(f'  <remove-project name="{name}" />\n')
-              f.write('</manifest>\n')
-          print(f"Proyectos podados dinámicamente: {len(to_remove)}")
-          EOF
-
-      - name: 6. Sincronizar árbol ligero en /mnt/pixelpower (repo sync)
-        run: |
-          cd /mnt/pixelpower
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune --fail-fast
-          rm -rf .repo/project-objects/*.git/objects/pack/*.pack 2>/dev/null || true
+          echo "=== Espacio después de limpiar ==="
           df -h
 
-      - name: 7. Aplicar diseño Pixel Experience y marca PixelPower Recovery
+      # 3. Configurar carpetas de trabajo y SWAP de 12GB en /mnt
+      - name: 3. Configurar /mnt y Swap
         run: |
-          cd /mnt/pixelpower
-          if [ -d "bootable/recovery" ]; then
-            sed -i 's/LineageOS Recovery/PixelPower Recovery/g' bootable/recovery/recovery_ui/screen_ui.cpp || true
-            sed -i 's/Lineage Recovery/PixelPower Recovery/g' bootable/recovery/recovery_ui/screen_ui.cpp || true
-          fi
+          sudo mkdir -p /mnt/pixelpower /mnt/tmp /mnt/cache
+          sudo chown -R $USER:$USER /mnt/pixelpower /mnt/tmp /mnt/cache
+          
+          # Crear swap para evitar OOM killer durante repo sync y lld
+          sudo fallocate -l 12G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+          df -h /mnt
 
-      - name: 8. Compilar PixelPower Recovery (recoveryimage)
+      # 4. Configurar Git para bajo consumo de RAM
+      - name: 4. Configurar Git (Anti-OOM)
+        run: |
+          git config --global user.name "Alejandro"
+          git config --global user.email "builder@pixelpower.local"
+          git config --global color.ui false
+          git config --global core.packedGitWindowSize 32m
+          git config --global core.packedGitLimit 128m
+          git config --global pack.windowMemory "100m"
+          git config --global pack.packSizeLimit "100m"
+          git config --global pack.threads "1"
+
+      # 5. Inicializar repositorio del recovery (shallow clone)
+      - name: 5. Repo Init
         run: |
           cd /mnt/pixelpower
+          # NOTA: Verifica que la URL y rama (-b) apunten a tu manifiesto de PixelPower / Lineage 24.0
+          repo init --depth=1 -u https://github.com -b lineage-24.0 --git-lfs
+
+      # 6. Sincronizar fuentes con monitor de recursos y pocos hilos
+      - name: 6. Repo Sync (Optimizado)
+        run: |
+          cd /mnt/pixelpower
+          
+          (while true; do echo "=== $(date +%T) | DISK /mnt: $(df -h /mnt | awk 'NR==2{print $4}') libre | RAM disp: $(free -m | awk '/Mem:/{print $7}')MB | SWAP libre: $(free -m | awk '/Swap:/{print $4}')MB ==="; sleep 30; done) &
+          MON_PID=$!
+
+          repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune --fail-fast
+
+          kill $MON_PID 2>/dev/null || true
+
+          # Borrar packs residuales para ganar espacio antes de compilar
+          rm -rf .repo/project-objects/*.git/objects/pack/*.pack 2>/dev/null || true
+          df -h /mnt
+
+      # 7. Clonar Device Tree y Kernel de miatoll
+      - name: 7. Clonar árboles de miatoll
+        run: |
+          cd /mnt/pixelpower
+          # Ajusta estas URLs a tus repositorios exactos de device tree / kernel / common de miatoll
+          git clone --depth=1 https://github.com -b lineage-24.0 device/xiaomi/miatoll || true
+          git clone --depth=1 https://github.com -b lineage-24.0 device/xiaomi/sm6250-common || true
+          git clone --depth=1 https://github.com -b lineage-24.0 kernel/xiaomi/sm6250 || true
+
+      # 8. Compilar Recovery Image
+      - name: 8. Compilar PixelPower Recovery (miatoll)
+        run: |
+          cd /mnt/pixelpower
+          
+          (while true; do echo "=== $(date +%T) | DISK /mnt: $(df -h /mnt | awk 'NR==2{print $4}') libre | RAM disp: $(free -m | awk '/Mem:/{print $7}')MB | SWAP libre: $(free -m | awk '/Swap:/{print $4}')MB ==="; sleep 45; done) &
+          MON_PID=$!
+
           source build/envsetup.sh
-          export TARGET_BUILD_VARIANT=userdebug
-          export WITH_GMS=false
+          # Cambia "lineage_miatoll-userdebug" si tu lunch target se llama distinto (ej. twrp_miatoll-eng o pixelpower_miatoll-userdebug)
+          lunch lineage_miatoll-userdebug
           
-          LUNCH_TARGET=$(grep -rn "lineage_miatoll" vendor/lineage/ 2>/dev/null | head -n 1 | awk -F'[: ]+' '{print $2}' || true)
-          if [ -z "$LUNCH_TARGET" ]; then
-            lunch lineage_miatoll-userdebug || lunch lineage_miatoll-bp1a-userdebug || lunch lineage_miatoll-ap4a-userdebug
-          else
-            lunch "$LUNCH_TARGET"
-          fi
-          
-          mka recoveryimage -j$(nproc --all)
+          # -j2 evita que el enlazador (lld) mate el runner por memoria
+          mka recoveryimage -j2
 
-      - name: 9. Publicar Artifact (recovery.img)
+          kill $MON_PID 2>/dev/null || true
+
+      # 9. Subir el recovery.img resultante como Artifact
+      - name: 9. Subir recovery.img generado
         uses: actions/upload-artifact@v4
         with:
           name: PixelPower-Recovery-miatoll-Android17
