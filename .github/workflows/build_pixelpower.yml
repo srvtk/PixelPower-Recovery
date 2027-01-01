@@ -60,8 +60,7 @@ jobs:
           cd /mnt/pixelpower
           python3 - << 'EOF'
           import subprocess, xml.etree.ElementTree as ET
-
-          manifest_xml = subprocess.check_output(["repo", "manifest", "-r"])
+          manifest_xml = subprocess.check_output(["repo", "manifest"])
           root = ET.fromstring(manifest_xml)
           existing = {p.attrib["name"] for p in root.findall("project") if "name" in p.attrib}
 
